@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: budgeton
+
+  # 저장소 최상위의 .env를 읽는다 (backend 폴더에서 실행하면 ../.env, 최상위에서 실행하면 .env).
+  # 배포 서버에는 .env가 없고 Parameter Store를 쓴다.
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:budgeton}
+    username: ${DB_USERNAME:budgeton}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    # 테이블은 db/schema.sql이 만든다. JPA는 엔티티가 테이블과 맞는지만 확인한다.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Seoul
