@@ -1,0 +1,35 @@
+# 비밀 값 (.env.example만 올린다)
+.env
+.env.*
+!.env.example
+
+# Claude Code 개인 설정
+.claude/settings.local.json
+
+# 백엔드 (Gradle)
+.gradle/
+build/
+out/
+bin/
+*.class
+HELP.md
+
+# 프론트 (Node)
+node_modules/
+dist/
+*.local
+
+# 로그
+*.log
+logs/
+
+# IDE
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# 운영체제
+.DS_Store
+Thumbs.db
+desktop.ini
