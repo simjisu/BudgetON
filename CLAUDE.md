@@ -49,6 +49,7 @@ docker compose down -v && docker compose up -d   # 로컬 DB 초기화 ([DB] 변
 | 클래스 이름·패키지·메서드 | `docs/design/클래스설계서.md`, `docs/design/BudgetON_클래스다이어그램_mermaid_v1.2.md` |
 | 테이블·컬럼·제약 | `db/schema.sql`, `docs/design/BudgetON_DB_설계_설명_v1.3.md`, `docs/design/테이블명세서.md` |
 | 담당·일정·연결 날짜 | `docs/team/역할분담.md` |
+| 개인정보 처리방침·이용약관 문구, AI에 보내는 정보 기준(처리방침 제6조) | `docs/spec/개인정보처리방침.md`, `docs/spec/이용약관.md` |
 
 문서끼리 내용이 다르거나 문서에 없는 결정이 필요하면, 추측해서 만들지 말고 멈춘 뒤 무엇이 다른지 사용자에게 알린다.
 
