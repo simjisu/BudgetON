@@ -34,6 +34,8 @@ docker compose down -v && docker compose up -d   # 로컬 DB 초기화 ([DB] 변
 
 원본(`docs/original/`)이 기준이고, Claude는 마크다운 사본을 읽는다. 원본을 고치면 사본도 같은 PR에서 고친다. 문서 목록은 `docs/README.md`.
 
+**기준 문서:** 기능 규칙은 기능명세서를 따른다. 화면 구성과 문구는 와이어프레임 HTML(`docs/reference/budgetON_레퍼런스_수정11.html`)을 따른다. 요청·응답·오류 코드·알림 문구는 API 설계서를 따른다.
+
 | 알고 싶은 것 | 볼 문서 |
 |---|---|
 | 기능 규칙(무엇을 해야 하나) | `docs/spec/기능명세서.md` |
@@ -101,11 +103,18 @@ docker compose down -v && docker compose up -d   # 로컬 DB 초기화 ([DB] 변
 - **응답 형식:** 모든 API는 `ApiResultDto`로 감싼다(예외: CMN-01 `/api/health`). 페이지 목록은 `PageResponseDto`. → `docs/api/01_공통규약.md`
 - **오류:** `ErrorCode`와 `BusinessException`만 쓴다. 오류 코드는 `docs/api/05_에러코드.md`에 있는 것만 쓰고, 새로 필요하면 만들지 말고 사용자에게 알린다.
 - **알림:** 서비스는 `NotificationEvent`만 발행한다. 문구와 이동 대상은 `docs/api/09_알림명세.md`.
-- **시간:** `LocalDate.now()`, `LocalDateTime.now()`, `OffsetDateTime.now()`를 인자 없이 쓰지 않는다. 항상 `Clock` 빈(Asia/Seoul)을 주입받아 쓴다. 시각은 `OffsetDateTime`, 날짜는 `LocalDate`.
-- **금액 공개:** 다른 참여자의 금액(한도·지출·기준 수입)은 응답에 절대 넣지 않는다. 다른 사람에게는 소진율(%)과 상태만 보낸다.
+- **시간:** 현재 시각은 `Clock` 빈(Asia/Seoul)으로만 얻는다. `LocalDate.now()`, `LocalDateTime.now()`, `OffsetDateTime.now()`를 인자 없이 쓰지 않는다. 시각은 `OffsetDateTime`, 날짜는 `LocalDate`.
+- **72시간 자유 변경 기간:** 회차 시작일 0시(한국 시간)부터 4일째 0시까지다(첫 회차 포함, 늦게 들어온 사람도 같은 시각까지). 직접 계산하지 말고 `RoundCalendar`(`freeChangeUntil`)를 쓴다.
+- **금액 타입:** 금액은 모두 `long`(원), DB에서는 `BIGINT`다. 비어 있을 수 있는 금액만 `Long`을 쓴다. 금액에 `int`, `double`, `BigDecimal`을 쓰지 않는다. 소진율만 `BigDecimal`(DB `NUMERIC(8,2)`)이다.
+- **금액 공개:** 다른 참여자에게 보내는 응답에는 금액(한도·지출·기준 수입)을 넣지 않고 비율(소진율 %)과 상태만 보낸다. WebSocket 메시지(`BurnRateMessageDto`)도 마찬가지다.
+- **소진율 기준 두 가지는 따로 관리한다. 섞거나 하나의 상수로 합치지 않는다.**
+  - 소진율 경고 알림: 80%·100%에 보낸다(전체 한도와 카테고리 한도마다, `alert_logs`로 한 번씩). → `AlertService`
+  - 방 화면 상태 표시: 70% 이상 '주의', 90% 이상 '위험', 그 밖은 '안전'. → `MemberLevel`(SAFE·CAUTION·DANGER)
+- **와이어프레임 HTML의 코드는 옮기지 않는다.** HTML 안의 동작 코드(JavaScript), 예시(mock) 데이터, 브라우저 저장 방식(localStorage 등)은 가져오지 않는다. 화면 모양과 문구만 참고한다. 와이어프레임 전용 버튼('예시 데이터 불러오기', '첫 방문 안내 다시 보기', '예시 데이터로 초기화')은 만들지 않는다.
+- **시연 버튼:** '이 기간 종료하기', '판정 완료하기', '투표 지금 마감하기'는 시연용 계정에만 보이고 동작한다. 서버는 `DemoAccountGuard`로 막고(아니면 `DEMO_ONLY`), 화면은 `MeResponseDto.demoAccount`·`RoomDetailResponseDto.demoAvailable`일 때만 보여 준다.
 - **엔티티:** Lombok은 `@Getter`, `@NoArgsConstructor(access = AccessLevel.PROTECTED)`만 쓴다. setter를 만들지 않고, 값 변경은 클래스 설계서의 메서드로 한다. enum은 `@Enumerated(EnumType.STRING)`.
 - **조회:** QueryDSL은 쓰지 않는다. Spring Data 메서드나 `@Query`(JPQL·네이티브)를 쓴다.
-- **트랜잭션:** 쓰기 서비스 메서드 1개 = 트랜잭션 1개. Gemini·S3 호출은 트랜잭션 밖에서 한다. 알림·WebSocket·리포트 요청은 `@TransactionalEventListener(phase = AFTER_COMMIT)`.
+- **트랜잭션:** 쓰기 서비스 메서드 1개 = 트랜잭션 1개. Gemini·S3 호출은 DB 트랜잭션 밖에서 한다(예외: 탈퇴의 Cognito 삭제는 트랜잭션 안 마지막 단계). 알림·WebSocket·리포트 요청은 `@TransactionalEventListener(phase = AFTER_COMMIT)`.
 - **DB 구조:** `db/schema.sql`이 기준이다. JPA가 테이블을 만들거나 바꾸지 않는다(`ddl-auto: validate`). 엔티티를 바꾸면 `db/schema.sql`도 같은 PR에서 고치고, PR 제목 앞에 `[DB]`를 붙인다.
 - **라이브러리:** `docs/design/클래스설계서.md` 10.6의 `build.gradle` 의존성 목록에 있는 것만 쓴다. `build.gradle`은 심지수 소유이므로, 다른 사람에게 필요하면 직접 고치지 말고 요청하라고 안내한다.
 - **화면:** 문구와 배치는 레퍼런스 HTML과 같게 만든다. 연결할 API가 아직 없으면 API 설계서의 응답 형식대로 `mocks/`에 임시 데이터를 넣어 먼저 만든다.
@@ -124,14 +133,18 @@ Claude가 추가로 지킬 것:
 - `main`, `develop`에 직접 push하지 않는다. 강제 push(`--force`)를 하지 않는다.
 - PR은 develop으로 올린다. PR을 merge하지 않는다(합치기는 심지수만 한다).
 - PR 본문은 `.github/pull_request_template.md`의 체크칸을 채운다.
-- **"PR 검사해 줘" 요청을 받으면** 아래를 확인하고 결과를 목록으로 보고한다.
-  1. 바뀐 파일이 모두 올린 사람 소유인가(4장)
-  2. API 주소·요청·응답·오류 코드가 API 설계서와 같은가
-  3. 다른 사람의 금액이 응답에 들어가지 않는가
-  4. 시간은 `Clock`을 쓰는가
-  5. 엔티티나 `db/schema.sql`을 바꿨다면 제목에 `[DB]`가 있는가
-  6. `.env`, 키, 비밀번호가 들어가지 않았는가
-  7. `./gradlew build` 또는 `npm run build`가 통과하는가
+- **PR 검사는 `/pr-check` 스킬로 한다.** 사용자가 "PR 검사해 줘", "올리기 전에 확인해 줘"라고 하면 `/pr-check`(내 브랜치), `/pr-check 브랜치이름`, `/pr-check PR번호` 중 맞는 것을 입력하라고 안내한다. 이 스킬은 사용자가 직접 불러야 실행된다.
+
+## 6-1. 스킬 (`.claude/skills/`)
+
+| 스킬 | 언제 | 부르는 법 |
+|---|---|---|
+| `api-design` | API·DTO·오류 코드를 만들거나 고칠 때 | 자동 |
+| `backend-patterns` | 엔티티·서비스·트랜잭션·이벤트·예약 작업·외부 연동을 다룰 때 | 자동 |
+| `tdd-workflow` | 계산 클래스를 만들거나 고칠 때, 버그를 고칠 때 | 자동 |
+| `pr-check` | PR을 올리기 전, PR을 합치기 전 | `/pr-check` 직접 |
+
+스킬이 이 파일(CLAUDE.md)과 다르면 이 파일을 따르고, 다른 곳을 사용자에게 알린다.
 
 ## 7. 하지 말 것
 

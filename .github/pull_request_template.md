@@ -9,7 +9,7 @@
 ## 확인
 
 - [ ] 내 소유 파일만 고쳤다 (`CLAUDE.md` 4장)
-- [ ] Claude Code로 "CLAUDE.md 규칙과 API 설계서 기준으로 검사"를 했다
+- [ ] Claude Code에서 `/pr-check`로 검사했고 "보류"가 없다
 - [ ] 빌드가 통과한다 (`./gradlew build` / `npm run build`)
 - [ ] `.env`, 키, 비밀번호가 들어가지 않았다
 - [ ] 엔티티나 `db/schema.sql`을 바꿨다 → 제목 앞에 `[DB]`를 붙였다 (안 바꿨으면 체크하지 않음)

@@ -1,7 +1,7 @@
 # Budget:ON DB 설계 설명 문서
 
 2026-12-03 · v1.3 · Budget:ON 운영팀(클라우드 컴퓨팅 12조)
-기준: `BudgetON_테이블명세서_v1.3_v5.xlsx` · `BudgetON_schema_v1.2_v5.sql` · `BudgetON_기능명세서_수정본_v.7.docx` · `BudgetON_IA_정보구조도_v1.6.xlsx` · `BudgetON_화면별_기능정의서_v1.6.docx` · `BudgetON_클래스설계서_v1.2.docx` · `BudgetON_API설계서_v1.1.xlsx` · 개인정보 처리방침 수정본
+기준: `BudgetON_테이블명세서_v1.3_v5.xlsx` · `BudgetON_schema_v1.2_v5.sql` · `BudgetON_기능명세서_수정본_v.7.docx` · `BudgetON_IA_정보구조도_v1.6.xlsx` · `BudgetON_화면별_기능정의서_v1.6.docx` · `BudgetON_클래스설계서_v1.2_v1.docx` · `BudgetON_API설계서_v1.1_v1.xlsx` · 개인정보 처리방침 수정본
 
 스키마는 PostgreSQL 16(AWS RDS) 기준 6개 묶음, 17개 테이블이다. 설계 전체를 관통하는 축은 두 가지다. 하나는 **"금액은 본인만, 다른 사람에게는 비율(%)만"** 이고, 다른 하나는 **"끝난 일은 그때의 값으로 저장한다"** 이다. 첫째는 화면마다 무엇을 보여 줄지를, 둘째는 무엇을 계산하고 무엇을 저장할지를 정한다.
 

@@ -1,8 +1,8 @@
 # Budget:ON 클래스 다이어그램 Mermaid 코드
 
-2026-12-03 · v1.2 · Budget:ON 운영팀(클라우드 컴퓨팅 12조) · `BudgetON_클래스설계서_v1.2.docx`와 같은 내용
+2026-12-03 · v1.2 · Budget:ON 운영팀(클라우드 컴퓨팅 12조) · `BudgetON_클래스설계서_v1.2_v1.docx`와 같은 내용
 
-기준: `BudgetON_기능명세서_수정본_v.7.docx` · `BudgetON_schema_v1.2_v5.sql` · `BudgetON_테이블명세서_v1.3_v5.xlsx` · `BudgetON_DB_설계_설명_v1.3.md` · `BudgetON_IA_정보구조도_v1.6.xlsx` · `BudgetON_화면별_기능정의서_v1.6.docx` · `BudgetON_API설계서_v1.1.xlsx`
+기준: `BudgetON_기능명세서_수정본_v.7.docx` · `BudgetON_schema_v1.2_v5.sql` · `BudgetON_테이블명세서_v1.3_v5.xlsx` · `BudgetON_DB_설계_설명_v1.3.md` · `BudgetON_IA_정보구조도_v1.6.xlsx` · `BudgetON_화면별_기능정의서_v1.6.docx` · `BudgetON_API설계서_v1.1_v1.xlsx`
 
 - 각 코드 블록은 독립된 `classDiagram`이다. GitHub, Notion, VS Code(Mermaid 확장), https://mermaid.live 에 그대로 붙여 넣으면 그려진다. 그린 그림은 `png/` 폴더에 같은 이름으로 있다.
 - 필드는 `타입 이름`, 메서드는 `이름(인자) 반환타입`으로 적었다. 제네릭은 Mermaid 규칙에 따라 `List~T~`로 썼다. `$`가 붙은 메서드는 정적 메서드다.
