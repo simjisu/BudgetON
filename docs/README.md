@@ -21,7 +21,6 @@
 | 클래스·패키지·메서드 | [design/클래스설계서.md](design/클래스설계서.md), [design/BudgetON_클래스다이어그램_mermaid_v1.2.md](design/BudgetON_클래스다이어그램_mermaid_v1.2.md) |
 | 테이블·컬럼·제약 | [../db/schema.sql](../db/schema.sql), [design/BudgetON_DB_설계_설명_v1.3.md](design/BudgetON_DB_설계_설명_v1.3.md), [design/테이블명세서.md](design/테이블명세서.md) |
 | 담당·일정·연결 날짜 | [team/역할분담.md](team/역할분담.md) |
-| 기능명세서가 가리키는 다른 문서 | [spec/기능명세서_외부문서_참조목록.md](spec/기능명세서_외부문서_참조목록.md) |
 
 ## 폴더
 
@@ -39,7 +38,6 @@
 | 원본 (`original/`) | 사본 |
 |---|---|
 | BudgetON_기능명세서_수정본_v.7.docx | spec/기능명세서.md |
-| BudgetON_기능명세서_외부문서_참조목록_v4.docx | spec/기능명세서_외부문서_참조목록.md |
 | BudgetON_API설계서_v1.1_v1.xlsx | api/ 폴더 전체 |
 | BudgetON_클래스설계서_v1.2_v1.docx | design/클래스설계서.md |
 | BudgetON_화면별_기능정의서_v1.6.docx | design/화면별_기능정의서.md |
@@ -48,7 +46,3 @@
 | BudgetON_역할분담문서_v1.1.docx | team/역할분담.md |
 
 `design/BudgetON_DB_설계_설명_v1.3.md`와 `design/BudgetON_클래스다이어그램_mermaid_v1.2.md`(그림은 `design/png/`)는 처음부터 마크다운이라 사본이 따로 없다. DB 구조 원본인 `BudgetON_schema_v1.2_v5.sql`은 실행 파일이라 `db/schema.sql`에 있다.
-
-## 문서끼리 다른 곳
-
-다른 문서에 예전 이름(`BudgetON_API설계서_v1.1.xlsx`, `BudgetON_클래스설계서_v1.2.docx`)이 나오면 위 표의 최신 파일을 뜻한다.

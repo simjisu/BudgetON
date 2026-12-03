@@ -35,7 +35,7 @@
 1. 저장소를 내려받고 develop 브랜치로 갑니다.
 
    ```bash
-   git clone https://github.com/저장소주소/BudgetON.git
+   git clone https://github.com/simjisu/BudgetON.git
    cd BudgetON
    git switch develop
    ```
