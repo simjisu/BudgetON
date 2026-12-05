@@ -9,7 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.budgeton.common.dto.ApiResultDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -26,6 +29,9 @@ class GlobalExceptionHandlerTest {
 	record SampleRequestDto(@NotBlank String name) {
 	}
 
+	record SizeRequestDto(@Size(min = 2, max = 4) String text) {
+	}
+
 	@RestController
 	static class SampleController {
 
@@ -36,6 +42,16 @@ class GlobalExceptionHandlerTest {
 
 		@PostMapping("/valid")
 		ApiResultDto<Void> valid(@Valid @RequestBody SampleRequestDto request) {
+			return ApiResultDto.ok(null);
+		}
+
+		@PostMapping("/size")
+		ApiResultDto<Void> size(@Valid @RequestBody SizeRequestDto request) {
+			return ApiResultDto.ok(null);
+		}
+
+		@GetMapping("/size-param")
+		ApiResultDto<Void> sizeParam(@RequestParam @Size(min = 2, max = 4) String text) {
 			return ApiResultDto.ok(null);
 		}
 
@@ -87,6 +103,19 @@ class GlobalExceptionHandlerTest {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("page"))
 				.andExpect(jsonPath("$.error.fieldErrors[0].code").value("FORMAT"));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "a, OUT_OF_RANGE", "abcde, TOO_LONG" })
+	void 글자_수가_모자라면_OUT_OF_RANGE_넘치면_TOO_LONG(String text, String reason) throws Exception {
+		mockMvc.perform(post("/size").contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"" + text + "\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].code").value(reason));
+		mockMvc.perform(get("/size-param").param("text", text))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("text"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].code").value(reason));
 	}
 
 	@Test

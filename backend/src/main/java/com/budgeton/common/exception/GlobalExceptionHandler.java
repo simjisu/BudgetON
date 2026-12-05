@@ -3,8 +3,11 @@ package com.budgeton.common.exception;
 import com.budgeton.common.dto.ApiResultDto;
 import com.budgeton.common.dto.ErrorResponseDto;
 import com.budgeton.common.dto.FieldErrorDto;
+import java.lang.reflect.Array;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.TypeMismatchException;
@@ -58,7 +61,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 				.flatMap(result -> result instanceof ParameterErrors errors
 						? errors.getFieldErrors().stream().map(this::toDto)
 						: result.getResolvableErrors().stream()
-								.map(error -> toDto(result.getMethodParameter().getParameterName(), error)))
+								.map(error -> toDto(result.getMethodParameter().getParameterName(),
+										result.getArgument(), error)))
 				.toList();
 		return invalidInput(fieldErrors);
 	}
@@ -105,19 +109,32 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	}
 
 	private FieldErrorDto toDto(FieldError error) {
-		return toDto(error.getField(), error);
+		return toDto(error.getField(), error.getRejectedValue(), error);
 	}
 
-	private FieldErrorDto toDto(String field, MessageSourceResolvable error) {
+	private FieldErrorDto toDto(String field, Object value, MessageSourceResolvable error) {
 		String[] codes = error.getCodes();
 		String constraint = codes == null || codes.length == 0 ? "" : codes[codes.length - 1];
 		String reason = switch (constraint) {
 			case "NotNull", "NotBlank", "NotEmpty" -> "REQUIRED";
-			case "Size" -> "TOO_LONG";
+			case "Size" -> sizeReason(value, error);
 			case "Min", "Max", "DecimalMin", "DecimalMax", "Positive", "PositiveOrZero" -> "OUT_OF_RANGE";
 			default -> "FORMAT";
 		};
 		return new FieldErrorDto(field, error.getDefaultMessage(), reason);
+	}
+
+	/** @Size 위반: 최대보다 길면 TOO_LONG, 최소보다 짧으면 OUT_OF_RANGE */
+	private String sizeReason(Object value, MessageSourceResolvable error) {
+		// @Size의 arguments는 [입력란 이름, max, min] 순서다.
+		int max = (Integer) error.getArguments()[1];
+		int size = switch (value) {
+			case CharSequence text -> text.length();
+			case Collection<?> items -> items.size();
+			case Map<?, ?> map -> map.size();
+			default -> Array.getLength(value);
+		};
+		return size > max ? "TOO_LONG" : "OUT_OF_RANGE";
 	}
 
 }
