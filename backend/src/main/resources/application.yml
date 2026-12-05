@@ -23,3 +23,12 @@ spring:
       hibernate:
         jdbc:
           time_zone: Asia/Seoul
+
+# 값 이름은 .env.example과 같다. 지역 기본값도 .env.example을 따른다.
+budgeton:
+  aws:
+    region: ${BUDGETON_AWS_REGION:us-east-1}
+    s3-bucket: ${BUDGETON_AWS_S3_BUCKET:}
+    cognito-user-pool-id: ${BUDGETON_AWS_COGNITO_USER_POOL_ID:}
+    cognito-client-id: ${BUDGETON_AWS_COGNITO_CLIENT_ID:}
+    presign-duration: 1h
