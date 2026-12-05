@@ -1,10 +1,8 @@
 package com.budgeton.common.exception;
 
-import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
 /** docs/api/05_에러코드.md의 코드. 문서에 없는 코드는 추가하지 않는다. message는 개발 확인용이다. */
-@Getter
 public enum ErrorCode {
 
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, "요청 값 검증 실패(Bean Validation·업무 검증)"),
@@ -63,6 +61,14 @@ public enum ErrorCode {
 	ErrorCode(HttpStatus status, String defaultMessage) {
 		this.status = status;
 		this.defaultMessage = defaultMessage;
+	}
+
+	public HttpStatus getStatus() {
+		return status;
+	}
+
+	public String getDefaultMessage() {
+		return defaultMessage;
 	}
 
 }

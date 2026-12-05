@@ -2,12 +2,10 @@ package com.budgeton.common.exception;
 
 import com.budgeton.common.dto.FieldErrorDto;
 import java.util.List;
-import lombok.Getter;
 
 /**
  * 업무 규칙 오류. 예: throw new BusinessException(ErrorCode.ROOM_FULL);
  */
-@Getter
 public class BusinessException extends RuntimeException {
 
 	private final ErrorCode errorCode;
@@ -36,6 +34,22 @@ public class BusinessException extends RuntimeException {
 		this.fieldErrors = fieldErrors;
 		this.notFoundReason = notFoundReason;
 		this.joinableRoomId = joinableRoomId;
+	}
+
+	public ErrorCode getErrorCode() {
+		return errorCode;
+	}
+
+	public List<FieldErrorDto> getFieldErrors() {
+		return fieldErrors;
+	}
+
+	public NotFoundReason getNotFoundReason() {
+		return notFoundReason;
+	}
+
+	public Long getJoinableRoomId() {
+		return joinableRoomId;
 	}
 
 }
