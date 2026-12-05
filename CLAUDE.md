@@ -14,7 +14,7 @@
 
 - 백엔드: Spring Boot(Initializr 정식 버전) · Java 21 · Gradle(Groovy) · 기본 패키지 `com.budgeton` · Spring Data JPA · Lombok
 - DB: PostgreSQL 16(로컬은 Docker, 배포는 AWS RDS) · 데이터베이스 이름 `budgeton` · 테이블 17개
-- 프론트: React + TypeScript + Vite · Tailwind CSS · Recharts · TanStack Query · AWS Amplify(Auth) · Node 24 LTS · npm
+- 프론트: React + TypeScript + Vite · React Router · Tailwind CSS · Recharts · TanStack Query · AWS Amplify(Auth) · Node 24 LTS · npm
 - 인증: Amazon Cognito(토큰은 `Authorization: Bearer`, 서버는 OAuth2 Resource Server로 검증)
 - 그 밖: WebSocket(STOMP `/ws`), Gemini(RestClient로 직접 호출), S3, Parameter Store
 - 배포: AWS Academy Learner Lab · EC2 1대 + Docker Compose + Nginx · DuckDNS · Let's Encrypt

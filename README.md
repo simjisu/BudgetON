@@ -14,7 +14,7 @@
 
 ## 기술 스택
 
-- **프론트:** React + TypeScript + Vite, Tailwind CSS, Recharts, TanStack Query, AWS Amplify
+- **프론트:** React + TypeScript + Vite, React Router, Tailwind CSS, Recharts, TanStack Query, AWS Amplify
 - **백엔드:** Spring Boot, Java 21, Gradle, Spring Data JPA, Spring Security(OAuth2 Resource Server), WebSocket(STOMP)
 - **DB:** PostgreSQL 16
 - **AWS:** EC2, RDS, S3, Cognito, Parameter Store (AWS Academy Learner Lab)
