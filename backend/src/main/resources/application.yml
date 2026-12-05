@@ -26,6 +26,8 @@ spring:
 
 # 값 이름은 .env.example과 같다. 지역 기본값도 .env.example을 따른다.
 budgeton:
+  demo-account-email: ${BUDGETON_DEMO_ACCOUNT_EMAIL:}
+  invite-base-url: ${BUDGETON_INVITE_BASE_URL:http://localhost:5173}
   aws:
     region: ${BUDGETON_AWS_REGION:us-east-1}
     s3-bucket: ${BUDGETON_AWS_S3_BUCKET:}
