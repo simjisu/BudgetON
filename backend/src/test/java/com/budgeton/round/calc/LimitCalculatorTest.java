@@ -1,0 +1,142 @@
+package com.budgeton.round.calc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.budgeton.common.enums.Category;
+import com.budgeton.common.exception.BusinessException;
+import com.budgeton.common.exception.ErrorCode;
+import com.budgeton.room.entity.LimitMethod;
+import com.budgeton.room.entity.Room;
+import com.budgeton.room.entity.RoomType;
+import com.budgeton.round.dto.MyLimitRequestDto;
+import com.budgeton.round.entity.LimitMode;
+import java.util.Map;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class LimitCalculatorTest {
+
+	final LimitCalculator calculator = new LimitCalculator();
+
+	final Room ratioRoom = Room.create("비율 방", RoomType.INVITE, LimitMethod.RATIO, null, null, null, (short) 4);
+	final Room fixedRoom = Room.create("고정 방", RoomType.INVITE, LimitMethod.FIXED, 500_000L, null, null, (short) 4);
+
+	MyLimitRequestDto income(Long baseIncome, Integer ratio) {
+		return new MyLimitRequestDto(LimitMode.INCOME, baseIncome, ratio, null, null);
+	}
+
+	MyLimitRequestDto direct(Long amount) {
+		return new MyLimitRequestDto(LimitMode.DIRECT, null, null, amount, null);
+	}
+
+	MyLimitRequestDto fixed() {
+		return new MyLimitRequestDto(LimitMode.FIXED, null, null, null, null);
+	}
+
+	void assertError(ThrowingCallable call, ErrorCode errorCode) {
+		assertThatThrownBy(call).isInstanceOf(BusinessException.class)
+				.extracting(e -> ((BusinessException) e).getErrorCode())
+				.isEqualTo(errorCode);
+	}
+
+	// ---- 한도 금액
+
+	@Test
+	@DisplayName("수입 비율형 한도는 기준 수입 × 비율이다")
+	void amount_income() {
+		assertThat(calculator.amount(income(2_000_000L, 30), ratioRoom)).isEqualTo(600_000L);
+		assertThat(calculator.amount(income(2_000_000L, 100), ratioRoom)).isEqualTo(2_000_000L);
+	}
+
+	@Test
+	@DisplayName("수입 비율형 한도는 원 미만을 버린다")
+	void amount_income_floor() {
+		// 12,345 × 33% = 4,073.85 → 4,073
+		assertThat(calculator.amount(income(12_345L, 33), ratioRoom)).isEqualTo(4_073L);
+	}
+
+	@Test
+	@DisplayName("기준 수입 1억 × 100%도 넘치지 않고 계산된다")
+	void amount_income_max() {
+		assertThat(calculator.amount(income(100_000_000L, 100), ratioRoom)).isEqualTo(100_000_000L);
+	}
+
+	@Test
+	@DisplayName("직접 입력 한도는 입력한 금액 그대로다")
+	void amount_direct() {
+		assertThat(calculator.amount(direct(10_000L), ratioRoom)).isEqualTo(10_000L);
+		assertThat(calculator.amount(direct(10_000_000L), ratioRoom)).isEqualTo(10_000_000L);
+	}
+
+	@Test
+	@DisplayName("고정한도 방의 한도는 방 금액이다")
+	void amount_fixed() {
+		assertThat(calculator.amount(fixed(), fixedRoom)).isEqualTo(500_000L);
+	}
+
+	@Test
+	@DisplayName("방과 맞지 않는 한도 방식이면 INVALID_INPUT이다")
+	void amount_modeMismatch() {
+		assertError(() -> calculator.amount(fixed(), ratioRoom), ErrorCode.INVALID_INPUT);
+		assertError(() -> calculator.amount(income(2_000_000L, 30), fixedRoom), ErrorCode.INVALID_INPUT);
+		assertError(() -> calculator.amount(direct(100_000L), fixedRoom), ErrorCode.INVALID_INPUT);
+	}
+
+	@Test
+	@DisplayName("방식에 필요한 값이 없으면 INVALID_INPUT이다")
+	void amount_missingValue() {
+		assertError(() -> calculator.amount(income(null, 30), ratioRoom), ErrorCode.INVALID_INPUT);
+		assertError(() -> calculator.amount(income(2_000_000L, null), ratioRoom), ErrorCode.INVALID_INPUT);
+		assertError(() -> calculator.amount(direct(null), ratioRoom), ErrorCode.INVALID_INPUT);
+	}
+
+	// ---- 추천 한도
+
+	@Test
+	@DisplayName("추천 한도는 3개월 평균 × 90%이고 원 미만을 버린다")
+	void recommended() {
+		assertThat(calculator.recommended(1_000_000L)).isEqualTo(900_000L);
+		// 12,345 × 90% = 11,110.5 → 11,110
+		assertThat(calculator.recommended(12_345L)).isEqualTo(11_110L);
+		assertThat(calculator.recommended(0L)).isZero();
+	}
+
+	// ---- 카테고리 합계
+
+	@Test
+	@DisplayName("카테고리 한도 합계가 내 한도와 같으면 허용한다")
+	void validateCategorySum_equal() {
+		assertThatCode(() -> calculator.validateCategorySum(600_000L,
+				Map.of(Category.FOOD, 400_000L, Category.TRANSPORT, 200_000L)))
+				.doesNotThrowAnyException();
+	}
+
+	@Test
+	@DisplayName("카테고리 한도 합계가 내 한도보다 크면 CATEGORY_SUM_EXCEEDS_LIMIT이다")
+	void validateCategorySum_over() {
+		assertError(() -> calculator.validateCategorySum(600_000L,
+				Map.of(Category.FOOD, 400_000L, Category.TRANSPORT, 200_001L)),
+				ErrorCode.CATEGORY_SUM_EXCEEDS_LIMIT);
+	}
+
+	@Test
+	@DisplayName("카테고리 한도가 없으면 허용한다")
+	void validateCategorySum_empty() {
+		assertThatCode(() -> calculator.validateCategorySum(600_000L, Map.of())).doesNotThrowAnyException();
+	}
+
+	@Test
+	@DisplayName("의료·선물·기타에 한도를 걸면 CATEGORY_NOT_LIMITABLE이다")
+	void validateCategorySum_notLimitable() {
+		assertError(() -> calculator.validateCategorySum(600_000L, Map.of(Category.MEDICAL, 10_000L)),
+				ErrorCode.CATEGORY_NOT_LIMITABLE);
+		assertError(() -> calculator.validateCategorySum(600_000L, Map.of(Category.GIFT, 10_000L)),
+				ErrorCode.CATEGORY_NOT_LIMITABLE);
+		assertError(() -> calculator.validateCategorySum(600_000L, Map.of(Category.ETC, 10_000L)),
+				ErrorCode.CATEGORY_NOT_LIMITABLE);
+	}
+
+}
