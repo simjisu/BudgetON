@@ -6,7 +6,7 @@
 
 - 각 코드 블록은 독립된 `classDiagram`이다. GitHub, Notion, VS Code(Mermaid 확장), https://mermaid.live 에 그대로 붙여 넣으면 그려진다. 그린 그림은 `png/` 폴더에 같은 이름으로 있다.
 - 필드는 `타입 이름`, 메서드는 `이름(인자) 반환타입`으로 적었다. 제네릭은 Mermaid 규칙에 따라 `List~T~`로 썼다. `$`가 붙은 메서드는 정적 메서드다.
-- 엔티티의 `createdAt`, `updatedAt`은 `BaseCreatedEntity`, `BaseTimeEntity`에서 상속하므로 1번 다이어그램에서 뺐다.
+- 엔티티의 `createdAt`, `updatedAt`은 `BaseCreatedEntity`, `BaseTimeEntity`에서 상속하므로 1번 다이어그램에서 뺐다. 단, `Vote`는 부모를 쓰지 않고 `createdAt`을 직접 가지므로 그렸다.
 - 계층 구조 다이어그램의 회색 점선 상자는 다른 묶음에 있는 클래스다.
 
 ## 1. 엔티티 관계
@@ -18,7 +18,7 @@
 ```mermaid
 classDiagram
 direction TB
-note "createdAt·updatedAt은 BaseCreatedEntity / BaseTimeEntity에서 상속. 연관관계는 화살표, 부모와 함께 지워지는 소유 관계는 마름모, DB FK만 있고 JPA 연관관계를 두지 않는 참조는 점선"
+note "createdAt·updatedAt은 BaseCreatedEntity / BaseTimeEntity에서 상속(Vote 제외). 연관관계는 화살표, 부모와 함께 지워지는 소유 관계는 마름모, DB FK만 있고 JPA 연관관계를 두지 않는 참조는 점선"
 
 class User {
   <<Entity>>
@@ -143,6 +143,7 @@ class Vote {
   OffsetDateTime deadlineAt
   OffsetDateTime reminderSentAt
   OffsetDateTime closedAt
+  OffsetDateTime createdAt
   close(status, now) void
   markReminded(now) void
   isOpen() boolean
