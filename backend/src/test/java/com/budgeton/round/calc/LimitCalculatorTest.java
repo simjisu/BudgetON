@@ -96,12 +96,23 @@ class LimitCalculatorTest {
 	// ---- 추천 한도
 
 	@Test
-	@DisplayName("추천 한도는 3개월 평균 × 90%이고 원 미만을 버린다")
+	@DisplayName("추천 한도는 3개월 평균 × 90%를 10,000원 단위로 반올림한다")
 	void recommended() {
 		assertThat(calculator.recommended(1_000_000L)).isEqualTo(900_000L);
-		// 12,345 × 90% = 11,110.5 → 11,110
-		assertThat(calculator.recommended(12_345L)).isEqualTo(11_110L);
+		// 1,234,000 × 90% = 1,110,600 → 1,110,000
+		assertThat(calculator.recommended(1_234_000L)).isEqualTo(1_110_000L);
 		assertThat(calculator.recommended(0L)).isZero();
+	}
+
+	@Test
+	@DisplayName("추천 한도의 10,000원 단위 반올림 경계: 5,000원부터 올린다")
+	void recommended_roundingBoundary() {
+		// 50,000 × 90% = 45,000 → 50,000
+		assertThat(calculator.recommended(50_000L)).isEqualTo(50_000L);
+		// 49,000 × 90% = 44,100 → 40,000
+		assertThat(calculator.recommended(49_000L)).isEqualTo(40_000L);
+		// 5,000 × 90% = 4,500 → 0
+		assertThat(calculator.recommended(5_000L)).isZero();
 	}
 
 	// ---- 카테고리 합계
@@ -119,6 +130,14 @@ class LimitCalculatorTest {
 	void validateCategorySum_over() {
 		assertError(() -> calculator.validateCategorySum(600_000L,
 				Map.of(Category.FOOD, 400_000L, Category.TRANSPORT, 200_001L)),
+				ErrorCode.CATEGORY_SUM_EXCEEDS_LIMIT);
+	}
+
+	@Test
+	@DisplayName("카테고리 한도 합계가 long 범위를 넘쳐도 CATEGORY_SUM_EXCEEDS_LIMIT이다")
+	void validateCategorySum_overflow() {
+		assertError(() -> calculator.validateCategorySum(600_000L,
+				Map.of(Category.FOOD, Long.MAX_VALUE, Category.TRANSPORT, Long.MAX_VALUE)),
 				ErrorCode.CATEGORY_SUM_EXCEEDS_LIMIT);
 	}
 

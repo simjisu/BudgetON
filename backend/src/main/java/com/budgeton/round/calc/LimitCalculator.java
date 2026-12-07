@@ -10,7 +10,7 @@ import com.budgeton.round.entity.LimitMode;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** 한도 계산. 금액은 모두 원 단위이고 원 미만은 버린다. */
+/** 한도 계산. 금액은 모두 원 단위다. 한도 금액은 원 미만을 버리고, 추천 한도는 10,000원 단위로 반올림한다. */
 @Component
 public class LimitCalculator {
 
@@ -43,9 +43,9 @@ public class LimitCalculator {
 		};
 	}
 
-	/** 추천 한도 = 3개월 평균 × 90% */
+	/** 추천 한도 = 3개월 평균(1,000원 단위 반올림된 값) × 90%, 10,000원 단위 반올림 */
 	public long recommended(long threeMonthAverage) {
-		return threeMonthAverage * RECOMMENDED_PERCENT / 100;
+		return (threeMonthAverage * RECOMMENDED_PERCENT + 500_000) / 1_000_000 * 10_000;
 	}
 
 	/** 의료·선물·기타는 한도 불가, 카테고리 한도 합계 ≤ 내 한도 */
@@ -53,7 +53,15 @@ public class LimitCalculator {
 		if (categories.keySet().stream().anyMatch(category -> !category.limitable())) {
 			throw new BusinessException(ErrorCode.CATEGORY_NOT_LIMITABLE);
 		}
-		long sum = categories.values().stream().mapToLong(Long::longValue).sum();
+		long sum = 0;
+		for (long amount : categories.values()) {
+			try {
+				sum = Math.addExact(sum, amount);
+			} catch (ArithmeticException overflow) {
+				// long 범위를 넘는 합계는 어떤 한도보다도 크다
+				throw new BusinessException(ErrorCode.CATEGORY_SUM_EXCEEDS_LIMIT);
+			}
+		}
 		if (sum > limit) {
 			throw new BusinessException(ErrorCode.CATEGORY_SUM_EXCEEDS_LIMIT);
 		}
