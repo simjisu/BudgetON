@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budgeton.user.entity.User;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,23 @@ class UserRepositoryTest {
 		assertThat(found.isAiConsent()).isFalse();
 		assertThat(found.isGuideDone()).isFalse();
 		assertThat(found.displayName()).isEqualTo("시험");
+	}
+
+	@Test
+	void 잠금_조회는_있는_회원을_돌려준다() {
+		User saved = userRepository.saveAndFlush(User.create("test-sub-for-update", "for-update@test.invalid",
+				"시험", null, "00000000060", OffsetDateTime.now(clock)));
+		entityManager.clear();
+
+		User found = userRepository.findByIdForUpdate(saved.getId()).orElseThrow();
+
+		assertThat(found.getId()).isEqualTo(saved.getId());
+		assertThat(entityManager.getLockMode(found)).isEqualTo(LockModeType.PESSIMISTIC_WRITE);
+	}
+
+	@Test
+	void 잠금_조회는_없는_회원이면_비어_있다() {
+		assertThat(userRepository.findByIdForUpdate(-1L)).isEmpty();
 	}
 
 }
