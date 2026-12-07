@@ -48,7 +48,7 @@ class RoomRepositoryTest {
 	@BeforeEach
 	void setUp() {
 		user = userRepository.save(User.create("test-sub-room", "room@test.invalid",
-				"시험", null, "00000000010", OffsetDateTime.now(clock)));
+				"시험", null, "00000000040", OffsetDateTime.now(clock)));
 	}
 
 	@Test

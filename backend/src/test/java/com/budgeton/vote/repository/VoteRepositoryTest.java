@@ -60,7 +60,7 @@ class VoteRepositoryTest {
 	@BeforeEach
 	void setUp() {
 		user = userRepository.save(User.create("test-sub-vote", "vote@test.invalid",
-				"시험", null, "00000000020", OffsetDateTime.now(clock)));
+				"시험", null, "00000000050", OffsetDateTime.now(clock)));
 		room = Room.create("투표 시험 방", RoomType.INVITE, LimitMethod.RATIO, null, null, null, (short) 4);
 		room.addRule("배달은 주 2회");
 		roomRepository.save(room);
