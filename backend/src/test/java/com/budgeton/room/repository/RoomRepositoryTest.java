@@ -17,6 +17,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -115,6 +116,27 @@ class RoomRepositoryTest {
 		assertThat(found.isActive()).isFalse();
 		assertThat(found.getLeaveType()).isEqualTo(LeaveType.LEFT);
 		assertThat(found.getJoinedAt()).isNotNull();
+	}
+
+
+	@Test
+	void 참여_중인_방만_방과_함께_읽는다() {
+		Room joined = roomRepository.save(Room.create("참여 중 방", RoomType.INVITE, LimitMethod.RATIO,
+				null, null, null, (short) 4));
+		Room left = roomRepository.save(Room.create("나간 방", RoomType.INVITE, LimitMethod.RATIO,
+				null, null, null, (short) 4));
+		roomMemberRepository.save(RoomMember.join(joined, user, true, OffsetDateTime.now(clock)));
+		roomMemberRepository.save(RoomMember.join(left, user, true, OffsetDateTime.now(clock)))
+				.leave(LeaveType.LEFT, OffsetDateTime.now(clock));
+		roomMemberRepository.flush();
+		entityManager.clear();
+
+		List<RoomMember> found = roomMemberRepository.findActiveByUserId(user.getId());
+
+		assertThat(found).singleElement().satisfies(member -> {
+			assertThat(Hibernate.isInitialized(member.getRoom())).isTrue();
+			assertThat(member.getRoom().getName()).isEqualTo("참여 중 방");
+		});
 	}
 
 }
