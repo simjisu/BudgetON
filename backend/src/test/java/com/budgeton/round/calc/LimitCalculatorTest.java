@@ -23,6 +23,8 @@ class LimitCalculatorTest {
 
 	final Room ratioRoom = Room.create("비율 방", RoomType.INVITE, LimitMethod.RATIO, null, null, null, (short) 4);
 	final Room fixedRoom = Room.create("고정 방", RoomType.INVITE, LimitMethod.FIXED, 500_000L, null, null, (short) 4);
+	final Room publicRatioRoom = Room.create("공개 비율 방", RoomType.PUBLIC, LimitMethod.RATIO, null,
+			1_000_000L, 3_000_000L, (short) 4);
 
 	MyLimitRequestDto income(Long baseIncome, Integer ratio) {
 		return new MyLimitRequestDto(LimitMode.INCOME, baseIncome, ratio, null, null);
@@ -62,6 +64,32 @@ class LimitCalculatorTest {
 	@DisplayName("기준 수입 1억 × 100%도 넘치지 않고 계산된다")
 	void amount_income_max() {
 		assertThat(calculator.amount(income(100_000_000L, 100), ratioRoom)).isEqualTo(100_000_000L);
+	}
+
+	@Test
+	@DisplayName("공개방 수입 비율형은 기준 수입이 참여 수입 범위 안이어야 한다(경계 포함)")
+	void amount_income_range() {
+		assertThat(calculator.amount(income(1_000_000L, 50), publicRatioRoom)).isEqualTo(500_000L);
+		assertThat(calculator.amount(income(3_000_000L, 50), publicRatioRoom)).isEqualTo(1_500_000L);
+		assertError(() -> calculator.amount(income(999_999L, 50), publicRatioRoom), ErrorCode.INCOME_OUT_OF_RANGE);
+		assertError(() -> calculator.amount(income(3_000_001L, 50), publicRatioRoom), ErrorCode.INCOME_OUT_OF_RANGE);
+	}
+
+	@Test
+	@DisplayName("참여 수입 상한이 500만 원이면 '500만+'라서 그보다 많아도 참여할 수 있다")
+	void amount_income_openEndedMax() {
+		Room openEndedRoom = Room.create("500만+ 방", RoomType.PUBLIC, LimitMethod.RATIO, null,
+				3_000_000L, 5_000_000L, (short) 4);
+
+		assertThat(calculator.amount(income(5_000_000L, 50), openEndedRoom)).isEqualTo(2_500_000L);
+		assertThat(calculator.amount(income(6_000_000L, 50), openEndedRoom)).isEqualTo(3_000_000L);
+		assertError(() -> calculator.amount(income(2_999_999L, 50), openEndedRoom), ErrorCode.INCOME_OUT_OF_RANGE);
+	}
+
+	@Test
+	@DisplayName("공개방이라도 직접 입력 한도는 참여 수입 범위를 보지 않는다")
+	void amount_direct_ignoresIncomeRange() {
+		assertThat(calculator.amount(direct(100_000L), publicRatioRoom)).isEqualTo(100_000L);
 	}
 
 	@Test

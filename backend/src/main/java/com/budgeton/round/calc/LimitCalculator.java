@@ -19,6 +19,7 @@ public class LimitCalculator {
 	/**
 	 * 내 한도 금액. INCOME: 기준 수입 × 비율 · DIRECT: 직접 입력 · FIXED: 방 금액.
 	 * 수입 비율형 방은 INCOME·DIRECT, 고정한도 방은 FIXED만 된다.
+	 * INCOME이면 기준 수입이 방의 참여 수입 범위 안이어야 한다(범위는 공개방 수입 비율형에만 있다).
 	 */
 	public long amount(MyLimitRequestDto request, Room room) {
 		LimitMode mode = request.limitMode();
@@ -30,6 +31,9 @@ public class LimitCalculator {
 			case INCOME -> {
 				if (request.baseIncome() == null || request.ratio() == null) {
 					throw new BusinessException(ErrorCode.INVALID_INPUT);
+				}
+				if (!room.acceptsIncome(request.baseIncome())) {
+					throw new BusinessException(ErrorCode.INCOME_OUT_OF_RANGE);
 				}
 				yield request.baseIncome() * request.ratio() / 100;
 			}
