@@ -27,7 +27,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -185,6 +187,45 @@ class RoundRepositoryTest {
 		assertThat(found.getSpentAmount()).isNull();
 		assertThat(found.getBurnRate()).isEqualByComparingTo("50.00");
 		assertThat(found.getCategories()).isEmpty();
+	}
+
+	@Test
+	void 참여자의_회차_한도를_카테고리_한도와_함께_읽는다() {
+		Round round = roundRepository.save(Round.first(room, LocalDate.of(2026, 12, 1), "ABC123"));
+		memberLimitRepository.saveAndFlush(MemberLimit.create(round, member, LimitMode.DIRECT, null, null,
+				500_000L, Map.of(Category.FOOD, 200_000L, Category.TRANSPORT, 50_000L)));
+		entityManager.clear();
+
+		MemberLimit found = memberLimitRepository.findByRoundIdAndMemberId(round.getId(), member.getId())
+				.orElseThrow();
+
+		assertThat(Hibernate.isInitialized(found.getCategoryLimits())).isTrue();
+		assertThat(found.getCategoryLimits()).extracting(CategoryLimit::getCategory)
+				.containsExactlyInAnyOrder(Category.FOOD, Category.TRANSPORT);
+		assertThat(memberLimitRepository.findByRoundIdAndMemberId(round.getId(), -1L)).isEmpty();
+	}
+
+	@Test
+	void 회차의_한도를_참여자와_카테고리_한도까지_함께_읽는다() {
+		Round round = roundRepository.save(Round.first(room, LocalDate.of(2026, 12, 1), "ABC123"));
+		User other = userRepository.save(User.create("test-sub-round-other", "round-other@test.invalid",
+				"다른", null, "00000000031", OffsetDateTime.now(clock)));
+		RoomMember otherMember = roomMemberRepository.save(RoomMember.join(room, other, false, OffsetDateTime.now(clock)));
+		memberLimitRepository.save(MemberLimit.create(round, member, LimitMode.DIRECT, null, null,
+				500_000L, Map.of(Category.FOOD, 200_000L, Category.TRANSPORT, 50_000L)));
+		memberLimitRepository.save(MemberLimit.create(round, otherMember, LimitMode.DIRECT, null, null,
+				300_000L, Map.of()));
+		memberLimitRepository.flush();
+		entityManager.clear();
+
+		List<MemberLimit> found = memberLimitRepository.findByRoundId(round.getId());
+
+		assertThat(found).hasSize(2)
+				.allSatisfy(limit -> {
+					assertThat(Hibernate.isInitialized(limit.getMember())).isTrue();
+					assertThat(Hibernate.isInitialized(limit.getCategoryLimits())).isTrue();
+				});
+		assertThat(found).extracting(MemberLimit::getLimitAmount).containsExactlyInAnyOrder(500_000L, 300_000L);
 	}
 
 }
