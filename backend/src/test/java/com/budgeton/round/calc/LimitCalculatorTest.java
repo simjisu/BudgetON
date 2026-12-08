@@ -76,6 +76,17 @@ class LimitCalculatorTest {
 	}
 
 	@Test
+	@DisplayName("참여 수입 상한이 500만 원이면 '500만+'라서 그보다 많아도 참여할 수 있다")
+	void amount_income_openEndedMax() {
+		Room openEndedRoom = Room.create("500만+ 방", RoomType.PUBLIC, LimitMethod.RATIO, null,
+				3_000_000L, 5_000_000L, (short) 4);
+
+		assertThat(calculator.amount(income(5_000_000L, 50), openEndedRoom)).isEqualTo(2_500_000L);
+		assertThat(calculator.amount(income(6_000_000L, 50), openEndedRoom)).isEqualTo(3_000_000L);
+		assertError(() -> calculator.amount(income(2_999_999L, 50), openEndedRoom), ErrorCode.INCOME_OUT_OF_RANGE);
+	}
+
+	@Test
 	@DisplayName("공개방이라도 직접 입력 한도는 참여 수입 범위를 보지 않는다")
 	void amount_direct_ignoresIncomeRange() {
 		assertThat(calculator.amount(direct(100_000L), publicRatioRoom)).isEqualTo(100_000L);

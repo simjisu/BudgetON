@@ -286,6 +286,18 @@ class RoomJoinServiceTest {
 	}
 
 	@Test
+	void 참여_수입_상한이_500만_원이면_그보다_많은_수입으로도_참여한다() {
+		Room room = roomRepository.save(Room.create("500만+ 방", RoomType.PUBLIC, LimitMethod.RATIO, null,
+				3_000_000L, 5_000_000L, (short) 4));
+		roomMemberRepository.save(RoomMember.join(room, owner, true, now));
+		Round round = roundRepository.save(Round.first(room, today, null));
+
+		Long roomId = join(me, round, null, new MyLimitRequestDto(LimitMode.INCOME, 6_000_000L, 50, null, null));
+
+		assertThat(roomId).isEqualTo(room.getId());
+	}
+
+	@Test
 	void 방과_맞지_않는_한도_방식이면_INVALID_INPUT() {
 		Round round = inviteRoom(today, 4);
 

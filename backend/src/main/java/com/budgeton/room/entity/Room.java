@@ -29,6 +29,8 @@ public class Room extends BaseCreatedEntity {
 	private static final int MAX_TAGS = 5;
 	private static final int MAX_TAG_LENGTH = 10;
 	private static final int MAX_RULES = 5;
+	/** 참여 수입 범위의 맨 끝. 상한이 이 값이면 '500만+'라서 위쪽 제한이 없다. */
+	private static final long INCOME_TOP = 5_000_000;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -97,12 +99,12 @@ public class Room extends BaseCreatedEntity {
 		return rule;
 	}
 
-	/** 공개방 수입 비율형의 참여 수입 범위 안인지. 범위가 없는 방은 항상 true */
+	/** 공개방 수입 비율형의 참여 수입 범위 안인지. 범위가 없는 방은 항상 true, 상한이 500만 원이면 '500만+' */
 	public boolean acceptsIncome(long baseIncome) {
 		if (incomeMin == null) {
 			return true;
 		}
-		return incomeMin <= baseIncome && baseIncome <= incomeMax;
+		return incomeMin <= baseIncome && (incomeMax == INCOME_TOP || baseIncome <= incomeMax);
 	}
 
 	public void markExpiryNotified(OffsetDateTime now) {
