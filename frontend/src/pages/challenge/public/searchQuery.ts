@@ -21,21 +21,26 @@ export const EMPTY_SEARCH: PublicSearch = {
   onlyJoinable: false,
 }
 
+/** 금액 한 덩어리: 숫자(1,500,000처럼 쉼표 가능) + 단위 '만 원'·'만원'·'만'·'원' */
+const AMOUNT = /^(\d+(?:,\d{3})*)(만원|만|원)$/
+
 /**
- * 검색어를 태그와 수입으로 나눈다(CMM-003). 예: "#대학생 100만원" → 태그 [대학생], 수입 1,000,000원
- * 숫자에 '만'·'만원'·'원'이 붙었거나 1만 이상이면 수입, 나머지는 태그('#'은 뗀다).
+ * 검색어를 태그와 수입으로 나눈다(기능명세서: 검색어는 태그(#)와 수입(예: 100만 원)으로 나눠 검색).
+ * 단위가 붙은 금액은 수입, 나머지 낱말은 태그('#'은 뗀다). 예: "#대학생 100만 원" → 태그 [대학생], 수입 1,000,000원
  */
 export function parseQuery(q: string): { tags: string[]; income: number | null } {
   const tags: string[] = []
   let income: number | null = null
-  // 쉼표로도 나누지만 1,500,000처럼 숫자 사이의 쉼표는 금액으로 본다.
-  for (const token of q.split(/(?:\s|(?<!\d),|,(?!\d))+/).filter(Boolean)) {
-    const m = token.replace(/,/g, '').match(/^(\d+(?:\.\d+)?)(만원|만|원)?$/)
-    if (m && (m[2] || Number(m[1]) >= 10_000)) {
-      const value = Number(m[1])
-      income = Math.round(m[2] === '만' || m[2] === '만원' ? value * 10_000 : value)
+  // '100 만 원'처럼 띄어 써도 금액 한 덩어리로 본다.
+  const text = q.replace(/(\d)\s+(?=[만원])/g, '$1').replace(/만\s+원/g, '만원')
+  // 낱말은 띄어쓰기와 쉼표로 나눈다. 숫자 사이의 쉼표(1,500,000)는 금액의 일부다.
+  for (const word of text.split(/(?:\s|(?<!\d),|,(?!\d))+/).filter(Boolean)) {
+    const amount = word.match(AMOUNT)
+    if (amount) {
+      const value = Number(amount[1].replace(/,/g, ''))
+      income = amount[2] === '원' ? value : value * 10_000
     } else {
-      const tag = token.replace(/^#/, '')
+      const tag = word.replace(/^#/, '')
       if (tag && !tags.includes(tag)) tags.push(tag)
     }
   }

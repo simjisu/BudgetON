@@ -20,9 +20,9 @@ export default function PublicSearchBox() {
   const inputRef = useRef<HTMLInputElement>(null)
   const parsed = parseQuery(q)
 
-  const search = () => {
+  const search = (text = q) => {
     inputRef.current?.blur()
-    navigate(publicRoomsPath({ ...EMPTY_SEARCH, q }))
+    navigate(publicRoomsPath({ ...EMPTY_SEARCH, q: text }))
   }
 
   const openDetail = () => {
@@ -65,7 +65,7 @@ export default function PublicSearchBox() {
           >
             <div className="px-2.5 pt-0.5 pb-1.5 text-[12px] text-muted">이렇게 검색해요</div>
             {q.trim() ? (
-              <button type="button" onClick={search} className={`${ROW_BASE} bg-sunk`}>
+              <button type="button" onClick={() => search()} className={`${ROW_BASE} bg-sunk`}>
                 {parsed.tags.length === 0 && parsed.income === null && q.trim()}
                 {parsed.tags.map((tag, i) => (
                   <span key={tag} className="inline-flex items-center gap-2">
@@ -85,7 +85,16 @@ export default function PublicSearchBox() {
               <div className={`${ROW} text-muted`}>태그(예: 대학생)나 수입(예: 100만원)을 입력해 보세요</div>
             )}
             {EXAMPLES.map((example) => (
-              <button key={example} type="button" onClick={() => setQ(example)} className={ROW}>
+              // 화면별 기능정의서 CMM-003: 예시 검색어는 눌러서 바로 검색
+              <button
+                key={example}
+                type="button"
+                onClick={() => {
+                  setQ(example)
+                  search(example)
+                }}
+                className={ROW}
+              >
                 <span className="text-muted">예시</span> {example}
               </button>
             ))}
