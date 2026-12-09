@@ -23,7 +23,7 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
       {text && (
         <div
           role="status"
-          className="fixed bottom-[calc(24px+env(safe-area-inset-bottom,0px))] left-1/2 z-[200] -translate-x-1/2 rounded-[20px] bg-[#1F1F23] px-[18px] py-[10px] text-[13px] text-white shadow-[0_18px_50px_rgba(20,18,22,.18)]"
+          className="fixed bottom-[calc(24px+env(safe-area-inset-bottom,0px))] left-1/2 z-[200] -translate-x-1/2 rounded-[20px] bg-ink px-[18px] py-[10px] text-[13px] text-surface shadow-popup"
         >
           {text}
         </div>

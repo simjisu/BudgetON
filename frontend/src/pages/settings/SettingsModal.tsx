@@ -19,7 +19,7 @@ export default function SettingsModal({ title, onClose, children }: SettingsModa
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(20,18,22,.42)] p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-scrim p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -28,7 +28,7 @@ export default function SettingsModal({ title, onClose, children }: SettingsModa
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex max-h-[calc(100vh-32px)] w-[min(560px,100%)] flex-col gap-[15px] overflow-auto rounded-[20px] bg-white p-[26px] text-[#1F1F23] shadow-[0_18px_50px_rgba(20,18,22,.18)]"
+        className="flex max-h-[calc(100vh-32px)] w-[min(560px,100%)] flex-col gap-[15px] overflow-auto rounded-[20px] bg-surface p-[26px] text-fg shadow-popup"
       >
         <div className="flex flex-wrap items-center gap-[10px]">
           <h3 className="m-0 text-[20px] font-bold tracking-[-0.3px]">{title}</h3>
@@ -36,7 +36,7 @@ export default function SettingsModal({ title, onClose, children }: SettingsModa
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg border-0 bg-transparent text-[15px] text-[#6E6D76] hover:bg-[#F2F1F3] hover:text-[#1F1F23]"
+            className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg border-0 bg-transparent text-[15px] text-muted hover:bg-sunk hover:text-fg"
           >
             ✕
           </button>

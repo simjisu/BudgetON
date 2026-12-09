@@ -11,13 +11,13 @@ type LegalModalProps = {
 export default function LegalModal({ title, document, onClose }: LegalModalProps) {
   return (
     <SettingsModal title={title} onClose={onClose}>
-      <div className="text-[12px] text-[#6E6D76]">{document.title} · 아래로 스크롤해서 전체 내용을 볼 수 있어요</div>
-      <div className="max-h-[min(560px,calc(100vh-190px))] overflow-auto rounded-xl border border-[#ECEBEE] px-[18px] py-4 text-[13px] leading-[1.75] text-[#1F1F23]">
+      <div className="text-[12px] text-muted">{document.title} · 아래로 스크롤해서 전체 내용을 볼 수 있어요</div>
+      <div className="max-h-[min(560px,calc(100vh-190px))] overflow-auto rounded-xl border border-line px-[18px] py-4 text-[13px] leading-[1.75] text-fg">
         {document.blocks.map((block, i) => {
           switch (block.kind) {
             case 'heading':
               return (
-                <b key={i} className="mt-4 mb-[6px] block text-[14px] text-[#1F1F23]">
+                <b key={i} className="mt-4 mb-[6px] block text-[14px] text-fg">
                   {block.text}
                 </b>
               )
@@ -31,7 +31,7 @@ export default function LegalModal({ title, document, onClose }: LegalModalProps
               )
             case 'effectiveDate':
               return (
-                <p key={i} className="mt-4 mb-0 text-[#6E6D76]">
+                <p key={i} className="mt-4 mb-0 text-muted">
                   {block.text}
                 </p>
               )
@@ -48,7 +48,7 @@ export default function LegalModal({ title, document, onClose }: LegalModalProps
         type="button"
         autoFocus
         onClick={onClose}
-        className="inline-flex h-[42px] items-center justify-center rounded-[21px] border border-[#8F5E72] bg-[#8F5E72] px-5 font-medium text-white"
+        className="inline-flex h-[42px] items-center justify-center rounded-[21px] border border-btn bg-btn px-5 font-medium text-btn-fg"
       >
         확인
       </button>

@@ -22,15 +22,15 @@ export default function HelpCenterModal({ onClose }: { onClose: () => void }) {
     <SettingsModal title="고객 센터" onClose={onClose}>
       <div>
         {FAQ.map(({ question, answer }) => (
-          <div key={question} className="flex items-center gap-3 border-t border-[#ECEBEE] py-3 first:border-t-0">
+          <div key={question} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
             <div>
               <b className="text-[12px]">{question}</b>
-              <div className="text-[12px] text-[#6E6D76]">{answer}</div>
+              <div className="text-[12px] text-muted">{answer}</div>
             </div>
           </div>
         ))}
       </div>
-      <div className="text-[12px] text-[#6E6D76]">문의 메일 (예시): privacy@budgeton.example</div>
+      <div className="text-[12px] text-muted">문의 메일 (예시): privacy@budgeton.example</div>
     </SettingsModal>
   )
 }
