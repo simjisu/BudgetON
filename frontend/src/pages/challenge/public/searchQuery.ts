@@ -50,6 +50,10 @@ export function parseQuery(q: string): { tags: string[]; income: number | null }
 /** 원 → '100만' 같은 만 원 단위 글자 */
 export const toMan = (won: number) => `${won / 10_000}만`
 
+/** 검색어에서 읽은 수입 글자. 1만 원 단위면 '100만 원', 아니면 '12,345원' (PUB-01 income은 원 단위) */
+export const incomeText = (won: number) =>
+  won > 0 && won % 10_000 === 0 ? `${toMan(won)} 원` : `${won.toLocaleString('ko-KR')}원`
+
 /** 슬라이더 범위 글자. 예: '0만 ~ 500만+' */
 export const rangeLabel = (min: number, max: number) =>
   `${toMan(min)} ~ ${max >= INCOME_TOP ? '500만+' : toMan(max)}`

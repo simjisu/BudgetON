@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import DetailSearchPopover from './DetailSearchPopover'
 import Tag from './Tag'
-import { EMPTY_SEARCH, parseQuery, publicRoomsPath, toMan } from './searchQuery'
+import { EMPTY_SEARCH, incomeText, parseQuery, publicRoomsPath } from './searchQuery'
 import { CHIP, CHIP_OFF } from './styles'
 
 /** 제안 목록의 예시 검색어 (API 매핑: 제안 목록은 프론트 고정 목록) */
@@ -76,7 +76,7 @@ export default function PublicSearchBox() {
                 {parsed.income !== null && (
                   <span className="inline-flex items-center gap-2">
                     {parsed.tags.length > 0 && ' + '}
-                    <Tag>수입</Tag> {toMan(parsed.income)} 원이 범위에 포함된 방
+                    <Tag>수입</Tag> {incomeText(parsed.income)}이 범위에 포함된 방
                   </span>
                 )}
                 <span className="ml-auto text-[12px] text-muted">Enter</span>

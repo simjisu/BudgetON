@@ -40,7 +40,8 @@ export default function IncomeRangeSlider({ label, min, max, onChange }: IncomeR
           step={INCOME_STEP}
           value={min}
           onChange={(e) => onChange(Math.min(Number(e.target.value), max), max)}
-          className={THUMB}
+          // 두 손잡이가 겹쳐도 바깥쪽으로 움직일 수 있게, 최소값이 오른쪽 절반이면 최소값 손잡이를 위에 둔다.
+          className={`${THUMB} ${min > INCOME_TOP / 2 ? 'z-[1]' : ''}`}
         />
         <input
           type="range"

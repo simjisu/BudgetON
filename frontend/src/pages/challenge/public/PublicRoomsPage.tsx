@@ -6,7 +6,7 @@ import type { PublicRoom } from '../../../types/publicRoom'
 import IncomeRangeSlider from './IncomeRangeSlider'
 import MethodPicker from './MethodPicker'
 import Tag from './Tag'
-import { EMPTY_SEARCH, fromSearchParams, parseQuery, publicRoomsPath, toApiParams, toMan } from './searchQuery'
+import { EMPTY_SEARCH, fromSearchParams, incomeText, parseQuery, publicRoomsPath, toApiParams, toMan } from './searchQuery'
 import type { PublicSearch } from './searchQuery'
 import { BTN, BTN_SM, CARD, CHIP, CHIP_OFF, GHOST, INPUT, METHOD_LABEL, PRIMARY } from './styles'
 
@@ -95,7 +95,7 @@ function SearchForm({ initial, onApply }: { initial: PublicSearch; onApply: (sea
           onChange={(e) => setForm({ ...form, q: e.target.value })}
         />
         {income !== null && (
-          <span className="text-[12px] text-accent">수입 {toMan(income)} 원인 사람이 참여할 수 있는 방을 찾아요</span>
+          <span className="text-[12px] text-accent">수입 {incomeText(income)}인 사람이 참여할 수 있는 방을 찾아요</span>
         )}
       </div>
       <div className="flex flex-wrap items-end gap-[26px]">
