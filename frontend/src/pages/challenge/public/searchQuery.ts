@@ -31,8 +31,10 @@ const AMOUNT = /^(\d+(?:,\d{3})*)(만원|만|원)$/
 export function parseQuery(q: string): { tags: string[]; income: number | null } {
   const tags: string[] = []
   let income: number | null = null
-  // '100 만 원'처럼 띄어 써도 금액 한 덩어리로 본다.
-  const text = q.replace(/(\d)\s+(?=[만원])/g, '$1').replace(/만\s+원/g, '만원')
+  // '100 만 원'처럼 띄어 써도 금액 한 덩어리로 본다. 단위가 낱말 그 자체일 때만 붙인다('2 원룸'은 그대로).
+  const text = q
+    .replace(/(\d)\s+(?=(?:만\s*원|만|원)(?:[\s,]|$))/g, '$1')
+    .replace(/(\d만)\s+원(?=[\s,]|$)/g, '$1원')
   // 낱말은 띄어쓰기와 쉼표로 나눈다. 숫자 사이의 쉼표(1,500,000)는 금액의 일부다.
   for (const word of text.split(/(?:\s|(?<!\d),|,(?!\d))+/).filter(Boolean)) {
     const amount = word.match(AMOUNT)
