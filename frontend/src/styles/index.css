@@ -1,0 +1,131 @@
+/* 공통 스타일. 색·그림자·글꼴 값은 레퍼런스 HTML의 변수와 같다. */
+@import "tailwindcss";
+
+/* 라이트(기본) */
+:root {
+  --bg: #F7F7F8;
+  --surface: #FFFFFF;
+  --sunk: #F2F1F3;
+  --fg: #1F1F23;
+  --muted: #6E6D76;
+  --line: #ECEBEE;
+  --accent: #8F5E72;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #F5EEF1;
+  --btn: #8F5E72;
+  --btn-fg: #FFFFFF;
+  --ink: #1F1F23;
+  --ok: #3F7A53;
+  --ok-soft: #EAF3EC;
+  --warn: #B87532;
+  --warn-soft: #F8EFE4;
+  --danger: #B0413A;
+  --danger-soft: #F8EBEA;
+  --c1: #8F5E72;
+  --c2: #B08797;
+  --c3: #CBB0BB;
+  --c4: #7E7D86;
+  --c5: #A9A8AE;
+  --c6: #D4D3D8;
+  --c7: #E6E4E8;
+  --scrim: rgba(20, 18, 22, .42);
+  --shadow: 0 18px 50px rgba(20, 18, 22, .18);
+  --card-shadow: 0 1px 2px rgba(20, 18, 22, .04), 0 8px 28px rgba(20, 18, 22, .05);
+  --font: 'Noto Sans KR', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  color-scheme: light;
+}
+
+/* 다크: 운영체제 설정을 따른다 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141316;
+    --surface: #1D1C20;
+    --sunk: #26252A;
+    --fg: #ECEBEF;
+    --muted: #A3A2AB;
+    --line: #2F2D34;
+    --accent: #C996AB;
+    --accent-ink: #141316;
+    --accent-soft: #30252B;
+    --btn: #C996AB;
+    --btn-fg: #141316;
+    --ink: #ECEBEF;
+    --ok: #7FBF92;
+    --ok-soft: #1F2C23;
+    --warn: #E0A869;
+    --warn-soft: #33281C;
+    --danger: #E58A82;
+    --danger-soft: #3A2221;
+    --c1: #C996AB;
+    --c2: #A47D8D;
+    --c3: #7D6370;
+    --c4: #8F8E97;
+    --c5: #6C6B73;
+    --c6: #4F4E55;
+    --c7: #3B3A40;
+    --scrim: rgba(0, 0, 0, .6);
+    --shadow: 0 18px 50px rgba(0, 0, 0, .5);
+    --card-shadow: none;
+    color-scheme: dark;
+  }
+}
+
+/* Tailwind 클래스 이름 연결. 예: bg-surface, text-muted, border-line, shadow-card */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-btn: var(--btn);
+  --color-btn-fg: var(--btn-fg);
+  --color-ink: var(--ink);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-chart-1: var(--c1);
+  --color-chart-2: var(--c2);
+  --color-chart-3: var(--c3);
+  --color-chart-4: var(--c4);
+  --color-chart-5: var(--c5);
+  --color-chart-6: var(--c6);
+  --color-chart-7: var(--c7);
+  --color-scrim: var(--scrim);
+  --shadow-popup: var(--shadow);
+  --shadow-card: var(--card-shadow);
+  --font-sans: var(--font);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
