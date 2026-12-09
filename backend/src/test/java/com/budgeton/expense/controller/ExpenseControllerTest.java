@@ -2,6 +2,7 @@ package com.budgeton.expense.controller;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -16,6 +17,7 @@ import com.budgeton.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -147,6 +149,92 @@ class ExpenseControllerTest {
 		mockMvc.perform(post("/api/expenses").contentType(MediaType.APPLICATION_JSON)
 				.content(body(today, "FOOD", null, 1000)))
 				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void 기록_조회는_200과_목록_페이지_합계를_돌려준다() throws Exception {
+		Expense expense = saveExpense(me);
+
+		mockMvc.perform(get("/api/expenses").header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.param("from", today.toString()).param("to", today.toString()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true))
+				.andExpect(jsonPath("$.data.items[0].expenseId").value(expense.getId()))
+				.andExpect(jsonPath("$.data.items[0].amount").value(9000))
+				.andExpect(jsonPath("$.data.page").value(0))
+				.andExpect(jsonPath("$.data.size").value(20))
+				.andExpect(jsonPath("$.data.totalCount").value(1))
+				.andExpect(jsonPath("$.data.hasNext").value(false))
+				.andExpect(jsonPath("$.data.totalAmount").value(9000));
+	}
+
+	@Test
+	void 기록_조회에서_시작일이_종료일보다_늦으면_400_INVALID_INPUT이고_입력란_오류는_없다() throws Exception {
+		mockMvc.perform(get("/api/expenses").header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.param("from", today.toString()).param("to", today.minusDays(1).toString()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors").isEmpty());
+	}
+
+	@Test
+	void 기록_조회_조건이_틀리면_400_INVALID_INPUT과_입력란별_오류() throws Exception {
+		mockMvc.perform(get("/api/expenses").header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.param("to", today.toString()).param("size", "101").param("page", "-1"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors[?(@.field == 'from')].code").value("REQUIRED"))
+				.andExpect(jsonPath("$.error.fieldErrors[?(@.field == 'size')].code").value("OUT_OF_RANGE"))
+				.andExpect(jsonPath("$.error.fieldErrors[?(@.field == 'page')].code").value("OUT_OF_RANGE"));
+
+		mockMvc.perform(get("/api/expenses").header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.param("from", today.toString()).param("to", today.toString()).param("sort", "RANDOM"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors[?(@.field == 'sort')].code").value("FORMAT"));
+	}
+
+	@Test
+	void 월_요약은_200과_YYYY_MM_문자열_달을_돌려준다() throws Exception {
+		saveExpense(me);
+
+		mockMvc.perform(get("/api/expenses/monthly-summary").header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.param("month", YearMonth.from(today).toString()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.month").value(YearMonth.from(today).toString()))
+				.andExpect(jsonPath("$.data.totalAmount").value(9000))
+				.andExpect(jsonPath("$.data.count").value(1))
+				.andExpect(jsonPath("$.data.categories[0].category").value("FOOD"))
+				.andExpect(jsonPath("$.data.categories[0].amount").value(9000))
+				.andExpect(jsonPath("$.data.categories[0].ratio").value(100.00));
+	}
+
+	@Test
+	void 지출_달력은_200과_기록_가능_범위_날짜별_합계를_돌려준다() throws Exception {
+		saveExpense(me);
+
+		mockMvc.perform(get("/api/expenses/calendar").header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.param("month", YearMonth.from(today).toString()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.month").value(YearMonth.from(today).toString()))
+				.andExpect(jsonPath("$.data.writableFrom").value(today.minusMonths(1).withDayOfMonth(1).toString()))
+				.andExpect(jsonPath("$.data.writableTo").isNotEmpty())
+				.andExpect(jsonPath("$.data.days[0].date").value(today.toString()))
+				.andExpect(jsonPath("$.data.days[0].amount").value(9000));
+	}
+
+	@Test
+	void 달이_없거나_형식이_틀리면_400_INVALID_INPUT() throws Exception {
+		mockMvc.perform(get("/api/expenses/calendar").header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors[?(@.field == 'month')].code").value("REQUIRED"));
+
+		mockMvc.perform(get("/api/expenses/monthly-summary").header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.param("month", "2026-13"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors[?(@.field == 'month')].code").value("FORMAT"));
 	}
 
 	private Expense saveExpense(User owner) {
