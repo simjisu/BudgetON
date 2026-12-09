@@ -64,7 +64,8 @@ public class RoomJoinService {
 		Round round = roundRepository.findCurrentByRoomId(roomId).orElseThrow();
 
 		boolean codeExpired = !room.isPublic() && checkInviteCode(room, round, request.inviteCode());
-		ErrorCode blocked = joinBlock(room, round, userId, codeExpired);
+		boolean alreadyMember = roomMemberRepository.existsActive(roomId, userId);
+		ErrorCode blocked = joinBlock(room, round, userId, alreadyMember, codeExpired);
 		if (blocked != null) {
 			throw new BusinessException(blocked);
 		}
@@ -79,22 +80,26 @@ public class RoomJoinService {
 		return new RoomIdResponseDto(room.getId());
 	}
 
-	/** 참여 중이 아닌 사람에게 이 공개방이 참여할 수 있는 방인지(RoomAccessGuard의 joinableRoomId). */
+	/**
+	 * 참여 중이 아닌 사람에게 이 공개방이 참여할 수 있는 방인지(RoomAccessGuard의 joinableRoomId).
+	 * 가드가 참여 중이 아님을 이미 확인했으므로 '이미 참여'는 다시 조회하지 않는다. 회차가 없으면 false.
+	 */
 	public boolean canJoinPublicRoom(Room room, Long userId) {
 		if (!room.isPublic()) {
 			return false;
 		}
-		Round round = roundRepository.findCurrentByRoomId(room.getId()).orElseThrow();
-		return joinBlock(room, round, userId, false) == null;
+		return roundRepository.findCurrentByRoomId(room.getId())
+				.map(round -> joinBlock(room, round, userId, false, false) == null)
+				.orElse(false);
 	}
 
 	/**
 	 * 참여를 막는 첫 번째 이유. 없으면 null.
 	 * 순서: 이미 참여 → 사라진 방 → 지난 코드 → 판정 대기 → 참여 기간 → 정원 → 참여 3개.
 	 */
-	private ErrorCode joinBlock(Room room, Round round, Long userId, boolean codeExpired) {
+	private ErrorCode joinBlock(Room room, Round round, Long userId, boolean alreadyMember, boolean codeExpired) {
 		LocalDate today = LocalDate.now(clock);
-		if (roomMemberRepository.existsActive(room.getId(), userId)) {
+		if (alreadyMember) {
 			return ErrorCode.ALREADY_MEMBER;
 		}
 		if (!room.isActive()) {
