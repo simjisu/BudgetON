@@ -28,7 +28,7 @@ const ROOMS: MockRoom[] = [
   { roomId: 4, name: '직장인 점심 아끼기', tags: ['직장인', '점심'], limitMethod: 'RATIO', fixedLimit: null,
     incomeMin: 2_000_000, incomeMax: 5_000_000, memberCount: 8, capacity: 8, roundNo: 1, startIn: -1,
     joinable: false, blockReason: 'FULL' },
-  { roomId: 3, name: '배달 끊기', tags: ['배달'], limitMethod: 'FIXED', fixedLimit: 300_000,
+  { roomId: 3, name: '구독 정리', tags: ['구독'], limitMethod: 'FIXED', fixedLimit: 400_000,
     incomeMin: null, incomeMax: null, memberCount: 3, capacity: 4, roundNo: 1, startIn: -19,
     joinable: false, blockReason: 'PERIOD_OVER' },
   { roomId: 2, name: '신혼부부 생활비', tags: ['신혼', '생활비'], limitMethod: 'RATIO', fixedLimit: null,
