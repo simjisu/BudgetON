@@ -60,4 +60,33 @@ class UserRepositoryTest {
 		assertThat(userRepository.findByIdForUpdate(-1L)).isEmpty();
 	}
 
+	@Test
+	void 본인이_쓰는_전화번호는_중복이_아니다() {
+		User me = userRepository.saveAndFlush(User.create("test-sub-phone-me", "phone-me@test.invalid",
+				"시험", null, "00000000080", OffsetDateTime.now(clock)));
+		entityManager.clear();
+
+		assertThat(userRepository.existsByPhoneAndIdNot("00000000080", me.getId())).isFalse();
+	}
+
+	@Test
+	void 다른_회원이_쓰는_전화번호는_중복이다() {
+		userRepository.saveAndFlush(User.create("test-sub-phone-other", "phone-other@test.invalid",
+				"시험", null, "00000000081", OffsetDateTime.now(clock)));
+		User me = userRepository.saveAndFlush(User.create("test-sub-phone-me2", "phone-me2@test.invalid",
+				"시험", null, "00000000082", OffsetDateTime.now(clock)));
+		entityManager.clear();
+
+		assertThat(userRepository.existsByPhoneAndIdNot("00000000081", me.getId())).isTrue();
+	}
+
+	@Test
+	void 아무도_쓰지_않는_전화번호는_중복이_아니다() {
+		User me = userRepository.saveAndFlush(User.create("test-sub-phone-me3", "phone-me3@test.invalid",
+				"시험", null, "00000000082", OffsetDateTime.now(clock)));
+		entityManager.clear();
+
+		assertThat(userRepository.existsByPhoneAndIdNot("00000000089", me.getId())).isFalse();
+	}
+
 }
