@@ -1,0 +1,50 @@
+import { createBrowserRouter } from 'react-router'
+import type { RouteObject } from 'react-router'
+import AppLayout from '../layouts/AppLayout'
+import NotFoundRoute from './NotFoundRoute'
+import PlaceholderPage from './PlaceholderPage'
+import RouteError from './RouteError'
+
+/** 임시 화면 한 줄. 화면을 만들면 그 줄을 { path, element: <내화면 /> }로 바꾼다. */
+const todo = (path: string, screenId: string, title: string): RouteObject => ({
+  path,
+  element: <PlaceholderPage screenId={screenId} title={title} />,
+})
+
+// 주소는 IA 정보구조도의 대표 Route를 그대로 쓴다.
+const routes: RouteObject[] = [
+  {
+    errorElement: <RouteError />,
+    children: [
+      // 계정 (심지수) — 사이드 메뉴가 없는 화면
+      todo('/login', 'SYS-001', '로그인'),
+      todo('/signup', 'SYS-002', '회원가입'),
+      todo('/signup/verify', 'SYS-003', '이메일 인증'),
+      todo('/find-id', 'SYS-004·005', '아이디 찾기'),
+      todo('/find-password', 'SYS-006', '비밀번호 찾기'),
+      todo('/reset-password', 'SYS-007', '비밀번호 재설정'),
+      {
+        element: <AppLayout />,
+        children: [
+          // 장환희
+          todo('/', 'HOM-001·002', '홈'),
+          todo('/records', 'HIS-001~003', '기록'), // 탭은 ?tab=ledger|challenge|report
+          todo('/ai', 'AIA-001', 'AI 도우미'),
+          todo('/notifications', 'NTF-001', '알림'),
+          todo('/settings', 'SET-001', '설정'),
+          todo('/settings/profile', 'SET-002', '프로필 수정'),
+          // 한지원
+          todo('/challenges', 'CHL-001', '챌린지'),
+          todo('/public-rooms', 'CHL-002', '공개방'),
+          todo('/rooms/:roomId', 'CHL-003~005', '챌린지 방'),
+          todo('/results/:recordId', 'CHL-007', '챌린지 결과'),
+          todo('/reports/:recordId', 'CHL-008', 'AI 리포트'),
+          todo('/join/:code', 'CHL-009', '초대 링크'),
+          { path: '*', element: <NotFoundRoute /> },
+        ],
+      },
+    ],
+  },
+]
+
+export const router = createBrowserRouter(routes)
