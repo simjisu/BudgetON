@@ -228,4 +228,23 @@ class RoundRepositoryTest {
 		assertThat(found).extracting(MemberLimit::getLimitAmount).containsExactlyInAnyOrder(500_000L, 300_000L);
 	}
 
+	@Test
+	void 회원의_결과를_종류별로_센다() {
+		Round first = roundRepository.save(Round.first(room, LocalDate.of(2026, 10, 1), "ABC123"));
+		Round second = roundRepository.save(Round.next(first, "DEF456"));
+		Round third = roundRepository.save(Round.next(second, "GHI789"));
+		OffsetDateTime now = OffsetDateTime.now(clock);
+		roundResultRepository.save(RoundResult.judged(first, member, ResultType.SUCCESS, 500_000L, 400_000L,
+				new BigDecimal("80.00"), now));
+		roundResultRepository.save(RoundResult.judged(second, member, ResultType.SUCCESS, 500_000L, 450_000L,
+				new BigDecimal("90.00"), now));
+		roundResultRepository.saveAndFlush(RoundResult.judged(third, member, ResultType.FAIL, 500_000L, 600_000L,
+				new BigDecimal("120.00"), now));
+		Long userId = member.getUser().getId();
+
+		assertThat(roundResultRepository.countByUserIdAndResult(userId, ResultType.SUCCESS)).isEqualTo(2);
+		assertThat(roundResultRepository.countByUserIdAndResult(userId, ResultType.FAIL)).isEqualTo(1);
+		assertThat(roundResultRepository.countByUserIdAndResult(userId, ResultType.ABANDONED)).isZero();
+	}
+
 }

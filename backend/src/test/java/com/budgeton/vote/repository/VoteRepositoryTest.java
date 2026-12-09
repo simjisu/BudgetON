@@ -120,4 +120,19 @@ class VoteRepositoryTest {
 		assertThat(ballot.getChoice()).isEqualTo(BallotChoice.YES);
 	}
 
+	@Test
+	void 회차의_진행_중인_투표를_찾고_마감하면_없다() {
+		OffsetDateTime now = OffsetDateTime.now(clock);
+		Vote vote = voteRepository.saveAndFlush(Vote.openLimitUp(round, user, null, "경조사",
+				600_000L, 100_000L, (short) 3, now));
+
+		assertThat(voteRepository.findOpenByRoundId(round.getId())).get()
+				.extracting(Vote::getId).isEqualTo(vote.getId());
+
+		vote.close(VoteStatus.PASSED, now);
+		voteRepository.flush();
+
+		assertThat(voteRepository.findOpenByRoundId(round.getId())).isEmpty();
+	}
+
 }
