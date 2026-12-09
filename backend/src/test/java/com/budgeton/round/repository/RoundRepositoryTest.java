@@ -229,6 +229,16 @@ class RoundRepositoryTest {
 	}
 
 	@Test
+	void 최근_회차를_잠그고_읽는다() {
+		Round first = roundRepository.save(Round.first(room, LocalDate.of(2026, 11, 1), "ABC123"));
+		Round second = roundRepository.saveAndFlush(Round.next(first, "DEF456"));
+		entityManager.clear();
+
+		assertThat(roundRepository.findCurrentByRoomIdForShare(room.getId())).get()
+				.extracting(Round::getId).isEqualTo(second.getId());
+	}
+
+	@Test
 	void 회원의_결과를_종류별로_센다() {
 		Round first = roundRepository.save(Round.first(room, LocalDate.of(2026, 10, 1), "ABC123"));
 		Round second = roundRepository.save(Round.next(first, "DEF456"));
