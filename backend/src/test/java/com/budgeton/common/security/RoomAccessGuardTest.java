@@ -155,6 +155,14 @@ class RoomAccessGuardTest {
 	}
 
 	@Test
+	void 회차가_없는_공개방이면_500이_아니라_joinableRoomId_없는_ROOM_NOT_FOUND() {
+		Room room = roomRepository.save(Room.create("회차 없는 방", RoomType.PUBLIC, LimitMethod.FIXED, 300_000L,
+				null, null, (short) 4));
+
+		assertNotFound(() -> roomAccessGuard.check(room.getId(), me.getId()), null);
+	}
+
+	@Test
 	void 나간_방이면_ROOM_NOT_FOUND() {
 		Room room = room(RoomType.INVITE);
 		roomMemberRepository.save(RoomMember.join(room, me, false, now)).leave(LeaveType.LEFT, now);
