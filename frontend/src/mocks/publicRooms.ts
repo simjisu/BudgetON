@@ -17,7 +17,7 @@ type MockRoom = Omit<PublicRoom, 'startDate' | 'phase' | 'recruiting' | 'dayNo' 
 
 const ROOMS: MockRoom[] = [
   { roomId: 7, name: '대학생 식비 30만', tags: ['대학생', '식비'], limitMethod: 'RATIO', fixedLimit: null,
-    incomeMin: 500_000, incomeMax: 1_500_000, memberCount: 3, capacity: 6, roundNo: 1, startIn: 2,
+    incomeMin: 400_000, incomeMax: 1_300_000, memberCount: 3, capacity: 6, roundNo: 1, startIn: 2,
     joinable: true, blockReason: null },
   { roomId: 6, name: '혼자 사는 살림방', tags: ['자취', '살림'], limitMethod: 'RATIO', fixedLimit: null,
     incomeMin: 600_000, incomeMax: 1_000_000, memberCount: 4, capacity: 6, roundNo: 2, startIn: -4,
