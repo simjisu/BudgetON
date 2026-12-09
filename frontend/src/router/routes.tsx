@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import AppLayout from '../layouts/AppLayout'
+import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
 import NotFoundRoute from './NotFoundRoute'
 import PlaceholderPage from './PlaceholderPage'
 import RouteError from './RouteError'
@@ -35,7 +36,7 @@ const routes: RouteObject[] = [
           todo('/settings/profile', 'SET-002', '프로필 수정'),
           // 한지원
           todo('/challenges', 'CHL-001', '챌린지'),
-          todo('/public-rooms', 'CHL-002', '공개방'),
+          { path: '/public-rooms', element: <PublicRoomsPage /> },
           todo('/rooms/:roomId', 'CHL-003~005', '챌린지 방'),
           todo('/results/:recordId', 'CHL-007', '챌린지 결과'),
           todo('/reports/:recordId', 'CHL-008', 'AI 리포트'),
