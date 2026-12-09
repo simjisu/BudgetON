@@ -12,6 +12,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	Optional<User> findByCognitoSub(String cognitoSub);
 
+	/** 다른 회원이 쓰는 전화번호인지(USR-03). 본인이 지금 쓰는 번호는 제외하려고 본인 id를 뺀다. */
+	boolean existsByPhoneAndIdNot(String phone, Long id);
+
 	/**
 	 * 회원 행을 잠그고 읽는다(트랜잭션이 끝날 때까지). @Transactional 안에서만 부른다.
 	 * 잠금 순서는 users → rooms → rounds → votes.

@@ -54,9 +54,10 @@ public class User extends BaseTimeEntity {
 		return nickname != null ? nickname : name;
 	}
 
-	public void changeProfile(String nickname, String phone) {
+	public void changeProfile(String nickname, String phone, String name) {
 		this.nickname = nickname;
 		this.phone = phone;
+		this.name = name;
 	}
 
 	public void changeProfileImage(String key) {
