@@ -65,7 +65,8 @@ public class RoomJoinService {
 
 		boolean codeExpired = !room.isPublic() && checkInviteCode(room, round, request.inviteCode());
 		boolean alreadyMember = roomMemberRepository.existsActive(roomId, userId);
-		ErrorCode blocked = joinBlock(room, round, userId, alreadyMember, codeExpired);
+		ErrorCode blocked = joinBlock(room, round, roomMemberRepository.countActiveByRoomId(roomId),
+				roomMemberRepository.countActiveByUserId(userId), alreadyMember, codeExpired);
 		if (blocked != null) {
 			throw new BusinessException(blocked);
 		}
@@ -89,15 +90,26 @@ public class RoomJoinService {
 			return false;
 		}
 		return roundRepository.findCurrentByRoomId(room.getId())
-				.map(round -> joinBlock(room, round, userId, false, false) == null)
+				.map(round -> joinBlock(room, round, roomMemberRepository.countActiveByRoomId(room.getId()),
+						roomMemberRepository.countActiveByUserId(userId), false, false) == null)
 				.orElse(false);
+	}
+
+	/**
+	 * 공개방 검색(PUB-01)에서 이 공개방에 참여할 수 있는지. 참여 인원·내 참여 방 수는 검색에서 센 값을 받는다.
+	 * 로그인 전이면 alreadyMember=false, myRoomCount=0을 넘겨 방 기준(정원·참여 기간·판정 대기)으로만 본다.
+	 */
+	public boolean canJoinSearchedRoom(Room room, Round round, long memberCount, boolean alreadyMember,
+			long myRoomCount) {
+		return joinBlock(room, round, memberCount, myRoomCount, alreadyMember, false) == null;
 	}
 
 	/**
 	 * 참여를 막는 첫 번째 이유. 없으면 null.
 	 * 순서: 이미 참여 → 사라진 방 → 지난 코드 → 판정 대기 → 참여 기간 → 정원 → 참여 3개.
 	 */
-	private ErrorCode joinBlock(Room room, Round round, Long userId, boolean alreadyMember, boolean codeExpired) {
+	private ErrorCode joinBlock(Room room, Round round, long memberCount, long myRoomCount, boolean alreadyMember,
+			boolean codeExpired) {
 		LocalDate today = LocalDate.now(clock);
 		if (alreadyMember) {
 			return ErrorCode.ALREADY_MEMBER;
@@ -114,10 +126,10 @@ public class RoomJoinService {
 		if (!roundCalendar.isRecruiting(round, today)) {
 			return ErrorCode.JOIN_PERIOD_OVER;
 		}
-		if (roomMemberRepository.countActiveByRoomId(room.getId()) >= room.getCapacity()) {
+		if (memberCount >= room.getCapacity()) {
 			return ErrorCode.ROOM_FULL;
 		}
-		if (roomMemberRepository.countActiveByUserId(userId) >= RoomCreateService.MAX_ACTIVE_ROOMS) {
+		if (myRoomCount >= RoomCreateService.MAX_ACTIVE_ROOMS) {
 			return ErrorCode.MAX_ROOMS_REACHED;
 		}
 		return null;
