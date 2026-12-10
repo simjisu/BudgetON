@@ -2,6 +2,7 @@ package com.budgeton.room.repository;
 
 import com.budgeton.room.entity.Room;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -17,5 +18,9 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select r from Room r where r.id = :id")
 	Optional<Room> findByIdForUpdate(@Param("id") Long id);
+
+	/** 방 여러 개를 태그와 함께 읽는다(PUB-01 목록). 순서는 정하지 않는다. */
+	@Query("select distinct r from Room r left join fetch r.tags where r.id in :ids")
+	List<Room> findAllWithTagsByIdIn(@Param("ids") List<Long> ids);
 
 }
