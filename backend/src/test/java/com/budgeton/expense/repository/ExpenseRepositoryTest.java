@@ -3,6 +3,7 @@ package com.budgeton.expense.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budgeton.common.enums.Category;
+import com.budgeton.expense.dto.DailySumDto;
 import com.budgeton.expense.entity.Expense;
 import com.budgeton.user.entity.User;
 import com.budgeton.user.repository.UserRepository;
@@ -165,6 +166,39 @@ class ExpenseRepositoryTest {
 				Category.ETC, 1_000L));
 		assertThat(sums).doesNotContainKeys(Category.TRANSPORT, Category.SHOPPING);
 		assertThat(expenseRepository.sumTotal(user.getId(), from, to)).isEqualTo(57_000L);
+	}
+
+	@Test
+	void 카테고리_합계와_건수는_기간_양_끝을_포함하고_다른_회원은_뺀다() {
+		User other = userRepository.save(User.create("test-sub-expense-other", "expense-other@test.invalid",
+				"다른", null, "00000000001", OffsetDateTime.now(clock)));
+		expenseRepository.save(Expense.create(user, LocalDate.of(2026, 11, 30), Category.FOOD, null, 1_000L));
+		expenseRepository.save(Expense.create(user, LocalDate.of(2026, 12, 1), Category.FOOD, null, 2_000L));
+		expenseRepository.save(Expense.create(user, LocalDate.of(2026, 12, 31), Category.FOOD, null, 3_000L));
+		expenseRepository.save(Expense.create(user, LocalDate.of(2026, 12, 15), Category.TRANSPORT, null, 4_000L));
+		expenseRepository.save(Expense.create(other, LocalDate.of(2026, 12, 15), Category.FOOD, null, 5_000L));
+		expenseRepository.flush();
+		LocalDate from = LocalDate.of(2026, 12, 1);
+		LocalDate to = LocalDate.of(2026, 12, 31);
+
+		assertThat(expenseRepository.sumTotalByCategory(user.getId(), Category.FOOD, from, to)).isEqualTo(5_000L);
+		assertThat(expenseRepository.sumTotalByCategory(user.getId(), Category.GIFT, from, to)).isZero();
+		assertThat(expenseRepository.countByUserIdAndSpentOnBetween(user.getId(), from, to)).isEqualTo(3);
+	}
+
+	@Test
+	void 날짜별_합계는_지출이_있는_날만_날짜순으로_더한다() {
+		expenseRepository.save(Expense.create(user, LocalDate.of(2026, 12, 9), Category.FOOD, null, 1_000L));
+		expenseRepository.save(Expense.create(user, LocalDate.of(2026, 12, 2), Category.FOOD, null, 2_000L));
+		expenseRepository.save(Expense.create(user, LocalDate.of(2026, 12, 2), Category.GIFT, null, 3_000L));
+		expenseRepository.flush();
+
+		List<DailySumDto> days = expenseRepository.findDailySums(
+				user.getId(), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+
+		assertThat(days).containsExactly(
+				new DailySumDto(LocalDate.of(2026, 12, 2), 5_000L),
+				new DailySumDto(LocalDate.of(2026, 12, 9), 1_000L));
 	}
 
 }
