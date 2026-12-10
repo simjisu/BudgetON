@@ -229,6 +229,16 @@ class RoundRepositoryTest {
 	}
 
 	@Test
+	void 최근_회차를_잠그고_읽는다() {
+		Round first = roundRepository.save(Round.first(room, LocalDate.of(2026, 11, 1), "ABC123"));
+		Round second = roundRepository.saveAndFlush(Round.next(first, "DEF456"));
+		entityManager.clear();
+
+		assertThat(roundRepository.findCurrentByRoomIdForShare(room.getId())).get()
+				.extracting(Round::getId).isEqualTo(second.getId());
+	}
+
+	@Test
 	void 회원의_결과를_종류별로_센다() {
 		Round first = roundRepository.save(Round.first(room, LocalDate.of(2026, 10, 1), "ABC123"));
 		Round second = roundRepository.save(Round.next(first, "DEF456"));
@@ -245,6 +255,30 @@ class RoundRepositoryTest {
 		assertThat(roundResultRepository.countByUserIdAndResult(userId, ResultType.SUCCESS)).isEqualTo(2);
 		assertThat(roundResultRepository.countByUserIdAndResult(userId, ResultType.FAIL)).isEqualTo(1);
 		assertThat(roundResultRepository.countByUserIdAndResult(userId, ResultType.ABANDONED)).isZero();
+	}
+
+	@Test
+	void 한도를_바꾸면_같은_행을_고치고_카테고리_한도는_새_내용대로_바뀐다() {
+		Round round = roundRepository.save(Round.first(room, LocalDate.of(2026, 12, 1), "ABC123"));
+		MemberLimit saved = memberLimitRepository.saveAndFlush(MemberLimit.create(round, member,
+				LimitMode.DIRECT, null, null, 500_000L, Map.of(Category.FOOD, 200_000L, Category.TRANSPORT, 50_000L)));
+		Long id = saved.getId();
+
+		// 식비는 금액만 바뀌고, 교통은 빠지고, 쇼핑이 새로 생긴다
+		saved.change(LimitMode.INCOME, 2_000_000L, (short) 30, 600_000L,
+				Map.of(Category.FOOD, 250_000L, Category.SHOPPING, 100_000L));
+		memberLimitRepository.flush();
+		entityManager.clear();
+
+		MemberLimit found = memberLimitRepository.findByRoundIdAndMemberId(round.getId(), member.getId())
+				.orElseThrow();
+		assertThat(found.getId()).isEqualTo(id);
+		assertThat(found.getLimitMode()).isEqualTo(LimitMode.INCOME);
+		assertThat(found.getBaseIncome()).isEqualTo(2_000_000L);
+		assertThat(found.getRatio()).isEqualTo((short) 30);
+		assertThat(found.getLimitAmount()).isEqualTo(600_000L);
+		assertThat(found.getCategoryLimits()).extracting(CategoryLimit::getCategory, CategoryLimit::getAmount)
+				.containsExactlyInAnyOrder(tuple(Category.FOOD, 250_000L), tuple(Category.SHOPPING, 100_000L));
 	}
 
 }

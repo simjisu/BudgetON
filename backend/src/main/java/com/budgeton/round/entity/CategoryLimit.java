@@ -43,6 +43,10 @@ public class CategoryLimit {
 		return categoryLimit;
 	}
 
+	void changeAmount(long amount) {
+		this.amount = amount;
+	}
+
 	public Category getCategory() {
 		return id.getCategory();
 	}
