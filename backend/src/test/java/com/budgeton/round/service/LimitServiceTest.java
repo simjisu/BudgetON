@@ -388,6 +388,33 @@ class LimitServiceTest {
 	}
 
 	@Test
+	void 종료일_당일에는_남은_금액_전부가_오늘_권장_금액이다() {
+		Round round = ratioRoom(today.minusDays(29));
+		spend(me, today, Category.ETC, 100_000L);
+
+		MyLimitDto dto = limitService.lower(me.getId(), roomId(round), new LimitAmountRequestDto(400_000L));
+
+		assertThat(dto.remainingAmount()).isEqualTo(300_000L);
+		assertThat(dto.todayRecommended()).isEqualTo(300_000L);
+	}
+
+	@Test
+	void 종료_다음_날에는_회차_기준_현황을_주고_오늘_권장_금액은_비어_있다() {
+		// 판정 대기 중인 방(HOM-01·ROM-03에서 조회)
+		Round round = ratioRoom(today.minusDays(30));
+		spend(me, round.getEndDate(), Category.ETC, 100_000L);
+		spend(me, today, Category.ETC, 50_000L);
+
+		MyLimitDto dto = limitService.myLimit(me.getId(), round, myLimitRow(round));
+
+		assertThat(dto.spentAmount()).isEqualTo(100_000L);
+		assertThat(dto.remainingAmount()).isEqualTo(400_000L);
+		assertThat(dto.burnRate()).isEqualByComparingTo("20.00");
+		assertThat(dto.todayRecommended()).isNull();
+		assertThat(dto.freeChange()).isFalse();
+	}
+
+	@Test
 	void 시작_전이면_지출_0이고_소진율과_오늘_권장_금액은_비어_있다() {
 		Round round = ratioRoom(today.plusDays(3));
 

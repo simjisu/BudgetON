@@ -131,7 +131,10 @@ public class LimitService {
 		return myLimit(userId, round, limit);
 	}
 
-	/** 내 한도와 이번 기간(시작일~종료일) 현황. ROM-03도 쓴다. */
+	/**
+	 * 내 한도와 이번 기간(시작일~종료일) 현황. ROM-03도 쓴다.
+	 * 종료 뒤(판정 대기)에도 지출·소진율·남은 금액은 그 회차 기준이고, 오늘 권장 금액은 기간 안에서만 준다.
+	 */
 	public MyLimitDto myLimit(Long userId, Round round, MemberLimit limit) {
 		LocalDate today = LocalDate.now(clock);
 		boolean started = !today.isBefore(round.getStartDate());
@@ -143,7 +146,7 @@ public class LimitService {
 		long limitAmount = limit.getLimitAmount();
 		long remaining = burnRateCalculator.remaining(spent, limitAmount);
 		Long todayRecommended = null;
-		if (started) {
+		if (started && !today.isAfter(round.getEndDate())) {
 			int daysLeft = (int) ChronoUnit.DAYS.between(today, round.getEndDate()) + 1;
 			todayRecommended = burnRateCalculator.todayRecommended(remaining, daysLeft);
 		}
