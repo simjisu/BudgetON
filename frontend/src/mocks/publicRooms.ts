@@ -2,7 +2,7 @@
 import type { PageResponse, PublicRoom, PublicRoomSearchParams } from '../types/publicRoom'
 
 /** 오늘에서 days일 뒤의 yyyy-MM-dd (한국 시간 기준 화면이므로 브라우저 날짜를 쓴다) */
-function dayFromToday(days: number) {
+export function dayFromToday(days: number) {
   const d = new Date()
   d.setDate(d.getDate() + days)
   const pad = (n: number) => String(n).padStart(2, '0')
