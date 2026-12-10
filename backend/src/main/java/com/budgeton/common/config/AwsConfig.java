@@ -2,7 +2,9 @@ package com.budgeton.common.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 /**
@@ -16,5 +18,14 @@ public class AwsConfig {
 	@Bean
 	public S3Presigner s3Presigner(AwsProperties aws) {
 		return S3Presigner.builder().region(Region.of(aws.region())).build();
+	}
+
+	/** Cognito GetUser용. 회원 본인의 access token으로 부르는 API라 AWS 자격 증명을 쓰지 않는다(AT-09). */
+	@Bean
+	public CognitoIdentityProviderClient cognitoIdentityProviderClient(AwsProperties aws) {
+		return CognitoIdentityProviderClient.builder()
+				.region(Region.of(aws.region()))
+				.credentialsProvider(AnonymousCredentialsProvider.create())
+				.build();
 	}
 }
