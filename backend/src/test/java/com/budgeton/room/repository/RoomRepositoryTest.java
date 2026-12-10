@@ -139,4 +139,26 @@ class RoomRepositoryTest {
 		});
 	}
 
+	@Test
+	void 방에_지금_참여_중인_사람만_참여한_순으로_회원과_함께_읽는다() {
+		Room room = roomRepository.save(Room.create("참여자 방", RoomType.INVITE, LimitMethod.RATIO,
+				null, null, null, (short) 4));
+		User second = userRepository.save(User.create("test-sub-room-second", "room-second@test.invalid",
+				"둘째", null, "00000000041", OffsetDateTime.now(clock)));
+		User leaver = userRepository.save(User.create("test-sub-room-leaver", "room-leaver@test.invalid",
+				"나감", null, "00000000042", OffsetDateTime.now(clock)));
+		OffsetDateTime now = OffsetDateTime.now(clock);
+		roomMemberRepository.save(RoomMember.join(room, user, true, now.minusHours(2)));
+		roomMemberRepository.save(RoomMember.join(room, leaver, false, now.minusHours(1)))
+				.leave(LeaveType.LEFT, now);
+		roomMemberRepository.save(RoomMember.join(room, second, false, now));
+		roomMemberRepository.flush();
+		entityManager.clear();
+
+		List<RoomMember> found = roomMemberRepository.findActiveByRoomId(room.getId());
+
+		assertThat(found).extracting(member -> member.getUser().getName()).containsExactly("시험", "둘째");
+		assertThat(found).allSatisfy(member -> assertThat(Hibernate.isInitialized(member.getUser())).isTrue());
+	}
+
 }

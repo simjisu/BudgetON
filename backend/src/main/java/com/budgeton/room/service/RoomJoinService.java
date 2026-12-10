@@ -62,30 +62,12 @@ public class RoomJoinService {
 		Room room = roomRepository.findByIdForUpdate(roomId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND, NotFoundReason.ROOM, null));
 		Round round = roundRepository.findCurrentByRoomId(roomId).orElseThrow();
-		LocalDate today = LocalDate.now(clock);
 
 		boolean codeExpired = !room.isPublic() && checkInviteCode(room, round, request.inviteCode());
-
-		if (roomMemberRepository.existsActive(roomId, userId)) {
-			throw new BusinessException(ErrorCode.ALREADY_MEMBER);
-		}
-		if (!room.isActive()) {
-			throw new BusinessException(ErrorCode.ROOM_DISSOLVED);
-		}
-		if (codeExpired) {
-			throw new BusinessException(ErrorCode.INVITE_CODE_EXPIRED);
-		}
-		if (roundCalendar.awaitingJudgement(round, today)) {
-			throw new BusinessException(ErrorCode.ROUND_JUDGING);
-		}
-		if (!roundCalendar.isRecruiting(round, today)) {
-			throw new BusinessException(ErrorCode.JOIN_PERIOD_OVER);
-		}
-		if (roomMemberRepository.countActiveByRoomId(roomId) >= room.getCapacity()) {
-			throw new BusinessException(ErrorCode.ROOM_FULL);
-		}
-		if (roomMemberRepository.countActiveByUserId(userId) >= RoomCreateService.MAX_ACTIVE_ROOMS) {
-			throw new BusinessException(ErrorCode.MAX_ROOMS_REACHED);
+		boolean alreadyMember = roomMemberRepository.existsActive(roomId, userId);
+		ErrorCode blocked = joinBlock(room, round, userId, alreadyMember, codeExpired);
+		if (blocked != null) {
+			throw new BusinessException(blocked);
 		}
 
 		MyLimitRequestDto myLimit = request.myLimit();
@@ -96,6 +78,49 @@ public class RoomJoinService {
 		memberLimitRepository.save(RoomCreateService.memberLimit(round, member, myLimit, limitAmount));
 
 		return new RoomIdResponseDto(room.getId());
+	}
+
+	/**
+	 * 참여 중이 아닌 사람에게 이 공개방이 참여할 수 있는 방인지(RoomAccessGuard의 joinableRoomId).
+	 * 가드가 참여 중이 아님을 이미 확인했으므로 '이미 참여'는 다시 조회하지 않는다. 회차가 없으면 false.
+	 */
+	public boolean canJoinPublicRoom(Room room, Long userId) {
+		if (!room.isPublic()) {
+			return false;
+		}
+		return roundRepository.findCurrentByRoomId(room.getId())
+				.map(round -> joinBlock(room, round, userId, false, false) == null)
+				.orElse(false);
+	}
+
+	/**
+	 * 참여를 막는 첫 번째 이유. 없으면 null.
+	 * 순서: 이미 참여 → 사라진 방 → 지난 코드 → 판정 대기 → 참여 기간 → 정원 → 참여 3개.
+	 */
+	private ErrorCode joinBlock(Room room, Round round, Long userId, boolean alreadyMember, boolean codeExpired) {
+		LocalDate today = LocalDate.now(clock);
+		if (alreadyMember) {
+			return ErrorCode.ALREADY_MEMBER;
+		}
+		if (!room.isActive()) {
+			return ErrorCode.ROOM_DISSOLVED;
+		}
+		if (codeExpired) {
+			return ErrorCode.INVITE_CODE_EXPIRED;
+		}
+		if (roundCalendar.awaitingJudgement(round, today)) {
+			return ErrorCode.ROUND_JUDGING;
+		}
+		if (!roundCalendar.isRecruiting(round, today)) {
+			return ErrorCode.JOIN_PERIOD_OVER;
+		}
+		if (roomMemberRepository.countActiveByRoomId(room.getId()) >= room.getCapacity()) {
+			return ErrorCode.ROOM_FULL;
+		}
+		if (roomMemberRepository.countActiveByUserId(userId) >= RoomCreateService.MAX_ACTIVE_ROOMS) {
+			return ErrorCode.MAX_ROOMS_REACHED;
+		}
+		return null;
 	}
 
 	/**
