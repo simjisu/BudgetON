@@ -113,8 +113,9 @@ public class LimitService {
 	}
 
 	/**
-	 * LIM-03. 한도 금액만 낮춘다. 72시간 안·마지막 날에도 된다(AT-18).
-	 * 순서: 참여자 확인 → 회차 FOR SHARE → 판정 대기 → 고정한도 방 → 크면·같으면·카테고리 합계보다 작으면.
+	 * LIM-03. 한도 금액만 낮춘다. 72시간이 지난 뒤부터 판정 전까지, 마지막 날에도 된다(AT-18).
+	 * 순서: 참여자 확인 → 회차 FOR SHARE → 판정 대기 → 고정한도 방 → 72시간 전(시작 전 포함)이면 INVALID_INPUT
+	 * → 크면·같으면·카테고리 합계보다 작으면.
 	 */
 	@Transactional
 	public MyLimitDto lower(Long userId, Long roomId, LimitAmountRequestDto request) {
@@ -122,6 +123,9 @@ public class LimitService {
 		Round round = lockCurrentRound(roomId);
 		if (member.getRoom().getLimitMethod() == LimitMethod.FIXED) {
 			throw new BusinessException(ErrorCode.LIMIT_FIXED_ROOM);
+		}
+		if (OffsetDateTime.now(clock).isBefore(roundCalendar.freeChangeUntil(round))) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 
 		MemberLimit limit = findLimit(round, member);

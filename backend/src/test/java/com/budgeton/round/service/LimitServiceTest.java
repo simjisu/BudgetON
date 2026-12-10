@@ -298,12 +298,23 @@ class LimitServiceTest {
 	}
 
 	@Test
-	void 바로_낮추기는_72시간_안에도_된다() {
-		// AT-18 보완: 서버는 72시간 안이라고 막지 않는다(한지원 결정)
-		Round round = ratioRoom(today);
+	void 바로_낮추기는_사흘째까지_INVALID_INPUT이고_나흘째부터_된다() {
+		// AT-18: 시작 후 72시간(4일째 0시)이 지난 뒤부터
+		Round third = ratioRoom(today.minusDays(2));
+		assertError(() -> limitService.lower(me.getId(), roomId(third), new LimitAmountRequestDto(300_000L)),
+				ErrorCode.INVALID_INPUT);
 
-		assertThat(limitService.lower(me.getId(), roomId(round), new LimitAmountRequestDto(300_000L)).limitAmount())
+		Round fourth = ratioRoom(today.minusDays(3));
+		assertThat(limitService.lower(me.getId(), roomId(fourth), new LimitAmountRequestDto(300_000L)).limitAmount())
 				.isEqualTo(300_000L);
+	}
+
+	@Test
+	void 시작_전에는_바로_낮출_수_없다() {
+		Round round = ratioRoom(today.plusDays(1));
+
+		assertError(() -> limitService.lower(me.getId(), roomId(round), new LimitAmountRequestDto(300_000L)),
+				ErrorCode.INVALID_INPUT);
 	}
 
 	@Test

@@ -87,13 +87,18 @@ class LimitControllerTest {
 				"방장", null, "00000000073", now));
 	}
 
-	/** 방장 1명이 있는 수입 비율형 방(공개방은 참여 수입 범위 0~500만+). joinMe면 나도 직접 입력 50만 원으로 참여해 있다. */
+	/** 오늘 시작한 방(72시간 안) */
 	Room room(RoomType type, boolean joinMe) {
+		return room(type, joinMe, today);
+	}
+
+	/** 방장 1명이 있는 수입 비율형 방(공개방은 참여 수입 범위 0~500만+). joinMe면 나도 직접 입력 50만 원으로 참여해 있다. */
+	Room room(RoomType type, boolean joinMe, LocalDate startDate) {
 		boolean publicRoom = type == RoomType.PUBLIC;
 		Room room = roomRepository.save(Room.create("한도 방", type, LimitMethod.RATIO, null,
 				publicRoom ? 0L : null, publicRoom ? 5_000_000L : null, (short) 4));
 		roomMemberRepository.save(RoomMember.join(room, owner, true, now));
-		Round round = roundRepository.save(Round.first(room, today, publicRoom ? null : "LIMIT1"));
+		Round round = roundRepository.save(Round.first(room, startDate, publicRoom ? null : "LIMIT1"));
 		if (joinMe) {
 			RoomMember member = roomMemberRepository.save(RoomMember.join(room, me, false, now));
 			memberLimitRepository.save(MemberLimit.create(round, member, LimitMode.DIRECT, null, null, 500_000L,
@@ -141,7 +146,7 @@ class LimitControllerTest {
 
 	@Test
 	void 바로_낮추면_200과_낮춘_한도를_돌려준다() throws Exception {
-		Room room = room(RoomType.INVITE, true);
+		Room room = room(RoomType.INVITE, true, today.minusDays(10));
 
 		mockMvc.perform(patch("/api/rooms/{roomId}/my-limit/amount", room.getId())
 				.header(HttpHeaders.AUTHORIZATION, TOKEN)
@@ -153,7 +158,7 @@ class LimitControllerTest {
 
 	@Test
 	void 낮출_금액이_없으면_400_INVALID_INPUT() throws Exception {
-		Room room = room(RoomType.INVITE, true);
+		Room room = room(RoomType.INVITE, true, today.minusDays(10));
 
 		mockMvc.perform(patch("/api/rooms/{roomId}/my-limit/amount", room.getId())
 				.header(HttpHeaders.AUTHORIZATION, TOKEN)
@@ -163,8 +168,21 @@ class LimitControllerTest {
 	}
 
 	@Test
-	void 지금보다_같은_금액으로_낮추면_409_SAME_AS_CURRENT() throws Exception {
+	void 시작_후_72시간_안에_낮추면_fieldErrors_없이_400_INVALID_INPUT() throws Exception {
 		Room room = room(RoomType.INVITE, true);
+
+		mockMvc.perform(patch("/api/rooms/{roomId}/my-limit/amount", room.getId())
+				.header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.contentType(MediaType.APPLICATION_JSON).content("""
+						{"limitAmount": 300000}"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors").isEmpty());
+	}
+
+	@Test
+	void 지금보다_같은_금액으로_낮추면_409_SAME_AS_CURRENT() throws Exception {
+		Room room = room(RoomType.INVITE, true, today.minusDays(10));
 
 		mockMvc.perform(patch("/api/rooms/{roomId}/my-limit/amount", room.getId())
 				.header(HttpHeaders.AUTHORIZATION, TOKEN)
