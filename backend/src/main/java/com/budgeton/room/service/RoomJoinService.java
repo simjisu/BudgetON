@@ -1,5 +1,6 @@
 package com.budgeton.room.service;
 
+import com.budgeton.common.enums.JoinBlockReason;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
 import com.budgeton.common.exception.NotFoundReason;
@@ -65,10 +66,10 @@ public class RoomJoinService {
 
 		boolean codeExpired = !room.isPublic() && checkInviteCode(room, round, request.inviteCode());
 		boolean alreadyMember = roomMemberRepository.existsActive(roomId, userId);
-		ErrorCode blocked = joinBlock(room, round, roomMemberRepository.countActiveByRoomId(roomId),
+		JoinBlockReason blocked = joinBlock(room, round, roomMemberRepository.countActiveByRoomId(roomId),
 				roomMemberRepository.countActiveByUserId(userId), alreadyMember, codeExpired);
 		if (blocked != null) {
-			throw new BusinessException(blocked);
+			throw new BusinessException(errorCode(blocked));
 		}
 
 		MyLimitRequestDto myLimit = request.myLimit();
@@ -96,43 +97,58 @@ public class RoomJoinService {
 	}
 
 	/**
-	 * 공개방 검색(PUB-01)에서 이 공개방에 참여할 수 있는지. 참여 인원·내 참여 방 수는 검색에서 센 값을 받는다.
+	 * 공개방 검색(PUB-01)에서 이 공개방에 참여할 수 없는 이유. 없으면 null(참여 가능).
+	 * 참여 인원·내 참여 방 수는 검색에서 센 값을 받는다.
 	 * 로그인 전이면 alreadyMember=false, myRoomCount=0을 넘겨 방 기준(정원·참여 기간·판정 대기)으로만 본다.
 	 */
-	public boolean canJoinSearchedRoom(Room room, Round round, long memberCount, boolean alreadyMember,
+	public JoinBlockReason searchedRoomBlock(Room room, Round round, long memberCount, boolean alreadyMember,
 			long myRoomCount) {
-		return joinBlock(room, round, memberCount, myRoomCount, alreadyMember, false) == null;
+		return joinBlock(room, round, memberCount, myRoomCount, alreadyMember, false);
 	}
 
 	/**
 	 * 참여를 막는 첫 번째 이유. 없으면 null.
 	 * 순서: 이미 참여 → 사라진 방 → 지난 코드 → 판정 대기 → 참여 기간 → 정원 → 참여 3개.
 	 */
-	private ErrorCode joinBlock(Room room, Round round, long memberCount, long myRoomCount, boolean alreadyMember,
-			boolean codeExpired) {
+	private JoinBlockReason joinBlock(Room room, Round round, long memberCount, long myRoomCount,
+			boolean alreadyMember, boolean codeExpired) {
 		LocalDate today = LocalDate.now(clock);
 		if (alreadyMember) {
-			return ErrorCode.ALREADY_MEMBER;
+			return JoinBlockReason.ALREADY_MEMBER;
 		}
 		if (!room.isActive()) {
-			return ErrorCode.ROOM_DISSOLVED;
+			return JoinBlockReason.DISSOLVED;
 		}
 		if (codeExpired) {
-			return ErrorCode.INVITE_CODE_EXPIRED;
+			return JoinBlockReason.CODE_EXPIRED;
 		}
 		if (roundCalendar.awaitingJudgement(round, today)) {
-			return ErrorCode.ROUND_JUDGING;
+			return JoinBlockReason.JUDGING;
 		}
 		if (!roundCalendar.isRecruiting(round, today)) {
-			return ErrorCode.JOIN_PERIOD_OVER;
+			return JoinBlockReason.PERIOD_OVER;
 		}
 		if (memberCount >= room.getCapacity()) {
-			return ErrorCode.ROOM_FULL;
+			return JoinBlockReason.FULL;
 		}
 		if (myRoomCount >= RoomCreateService.MAX_ACTIVE_ROOMS) {
-			return ErrorCode.MAX_ROOMS_REACHED;
+			return JoinBlockReason.MAX_ROOMS;
 		}
 		return null;
+	}
+
+	/** 참여(JON-03)를 막을 때 던지는 오류 코드 */
+	private static ErrorCode errorCode(JoinBlockReason reason) {
+		return switch (reason) {
+			case ALREADY_MEMBER -> ErrorCode.ALREADY_MEMBER;
+			case DISSOLVED -> ErrorCode.ROOM_DISSOLVED;
+			case CODE_EXPIRED -> ErrorCode.INVITE_CODE_EXPIRED;
+			case JUDGING -> ErrorCode.ROUND_JUDGING;
+			case PERIOD_OVER -> ErrorCode.JOIN_PERIOD_OVER;
+			case FULL -> ErrorCode.ROOM_FULL;
+			case MAX_ROOMS -> ErrorCode.MAX_ROOMS_REACHED;
+			case INCOME_OUT_OF_RANGE -> ErrorCode.INCOME_OUT_OF_RANGE;
+		};
 	}
 
 	/**

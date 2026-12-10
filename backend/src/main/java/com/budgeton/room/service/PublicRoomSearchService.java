@@ -1,6 +1,7 @@
 package com.budgeton.room.service;
 
 import com.budgeton.common.dto.PageResponseDto;
+import com.budgeton.common.enums.JoinBlockReason;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
 import com.budgeton.room.dto.PublicRoomResponseDto;
@@ -55,7 +56,7 @@ public class PublicRoomSearchService {
 	/**
 	 * 조건에 맞는 공개방을 정렬해 한 페이지를 돌려준다.
 	 * 수입 범위는 한쪽만 오면 빠진 쪽을 0원·500만 원으로 본다. 0~500만이면 조건이 없다.
-	 * userId가 있으면 그 사람 기준으로 joinable을 채운다(이미 참여 중·참여 3개).
+	 * userId가 있으면 그 사람 기준으로 joinable·blockReason을 채운다(이미 참여 중·참여 3개).
 	 */
 	@Transactional(readOnly = true)
 	public PageResponseDto<PublicRoomResponseDto> search(Long userId, PublicRoomSearchRequestDto request) {
@@ -101,14 +102,15 @@ public class PublicRoomSearchService {
 			Room room = rooms.get(row.getRoomId());
 			Round round = rounds.get(row.getRoundId());
 			long memberCount = row.getMemberCount();
-			boolean joinable = roomJoinService.canJoinSearchedRoom(room, round, memberCount,
+			JoinBlockReason blockReason = roomJoinService.searchedRoomBlock(room, round, memberCount,
 					myRoomIds.contains(room.getId()), myRoomIds.size());
 			return new PublicRoomResponseDto(room.getId(), room.getName(),
 					room.getTags().stream().map(RoomTag::getTag).toList(),
 					room.getLimitMethod(), room.getFixedLimit(), room.getIncomeMin(), room.getIncomeMax(),
 					(int) memberCount, room.getCapacity(), round.getRoundNo(), round.getStartDate(),
 					roundCalendar.phase(round, today), roundCalendar.isRecruiting(round, today),
-					roundCalendar.dayNo(round, today), daysUntilStart(round, today), joinable);
+					roundCalendar.dayNo(round, today), daysUntilStart(round, today), blockReason == null,
+					blockReason);
 		}).toList();
 	}
 

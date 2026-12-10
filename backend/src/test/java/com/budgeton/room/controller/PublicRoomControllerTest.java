@@ -89,6 +89,7 @@ class PublicRoomControllerTest {
 				.andExpect(jsonPath("$.data.items[0].roomId").value(room.getId()))
 				.andExpect(jsonPath("$.data.items[0].tags[1]").value("식비"))
 				.andExpect(jsonPath("$.data.items[0].joinable").value(true))
+				.andExpect(jsonPath("$.data.items[0].blockReason").isEmpty())
 				.andExpect(jsonPath("$.data.page").value(0))
 				.andExpect(jsonPath("$.data.size").value(20))
 				.andExpect(jsonPath("$.data.totalCount").value(1))
@@ -102,7 +103,8 @@ class PublicRoomControllerTest {
 		mockMvc.perform(get("/api/public-rooms").param("tags", TAG)
 				.header(HttpHeaders.AUTHORIZATION, "Bearer pub-me"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.items[0].joinable").value(false));
+				.andExpect(jsonPath("$.data.items[0].joinable").value(false))
+				.andExpect(jsonPath("$.data.items[0].blockReason").value("ALREADY_MEMBER"));
 	}
 
 	@Test

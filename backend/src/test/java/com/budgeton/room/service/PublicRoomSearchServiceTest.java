@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.budgeton.common.dto.PageResponseDto;
+import com.budgeton.common.enums.JoinBlockReason;
 import com.budgeton.common.enums.RoundPhase;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
@@ -302,7 +303,9 @@ class PublicRoomSearchServiceTest {
 		var result = search(byTag());
 
 		assertThat(joinable(result, open)).isTrue();
+		assertThat(blockReason(result, open)).isNull();
 		assertThat(joinable(result, full)).isFalse();
+		assertThat(blockReason(result, full)).isEqualTo(JoinBlockReason.FULL);
 	}
 
 	@Test
@@ -314,6 +317,7 @@ class PublicRoomSearchServiceTest {
 		var result = publicRoomSearchService.search(me.getId(), byTag());
 
 		assertThat(joinable(result, mine)).isFalse();
+		assertThat(blockReason(result, mine)).isEqualTo(JoinBlockReason.ALREADY_MEMBER);
 		assertThat(joinable(result, open)).isTrue();
 	}
 
@@ -327,6 +331,7 @@ class PublicRoomSearchServiceTest {
 		var result = publicRoomSearchService.search(me.getId(), byTag());
 
 		assertThat(joinable(result, open)).isFalse();
+		assertThat(blockReason(result, open)).isEqualTo(JoinBlockReason.MAX_ROOMS);
 		assertThat(result.items()).hasSize(4);
 	}
 
@@ -364,8 +369,15 @@ class PublicRoomSearchServiceTest {
 	}
 
 	static boolean joinable(PageResponseDto<PublicRoomResponseDto> page, Room room) {
-		return page.items().stream().filter(dto -> dto.roomId().equals(room.getId())).findFirst().orElseThrow()
-				.joinable();
+		return item(page, room).joinable();
+	}
+
+	static JoinBlockReason blockReason(PageResponseDto<PublicRoomResponseDto> page, Room room) {
+		return item(page, room).blockReason();
+	}
+
+	static PublicRoomResponseDto item(PageResponseDto<PublicRoomResponseDto> page, Room room) {
+		return page.items().stream().filter(dto -> dto.roomId().equals(room.getId())).findFirst().orElseThrow();
 	}
 
 }
