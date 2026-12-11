@@ -138,6 +138,18 @@ class RoomJoinControllerTest {
 	}
 
 	@Test
+	void 해산된_공개방을_미리_보면_200과_blockReason_DISSOLVED() throws Exception {
+		Room room = room(RoomType.PUBLIC);
+		room.dissolve(now);
+
+		mockMvc.perform(get("/api/rooms/{roomId}/join-preview", room.getId())
+				.header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.joinable").value(false))
+				.andExpect(jsonPath("$.data.blockReason").value("DISSOLVED"));
+	}
+
+	@Test
 	void 초대방을_ID로_미리_보면_404_ROOM_NOT_FOUND() throws Exception {
 		Room room = room(RoomType.INVITE);
 
