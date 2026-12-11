@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { searchPublicRooms } from '../../../api/publicRoomApi'
 import type { PublicRoom } from '../../../types/publicRoom'
+import RoomEntryFlow from '../entry/RoomEntryFlow'
+import type { EntryStart } from '../entry/RoomEntryFlow'
 import IncomeRangeSlider from './IncomeRangeSlider'
 import MethodPicker from './MethodPicker'
 import Tag from './Tag'
-import { EMPTY_SEARCH, fromSearchParams, incomeText, parseQuery, publicRoomsPath, toApiParams, toMan } from './searchQuery'
+import { EMPTY_SEARCH, INCOME_TOP, fromSearchParams, incomeText, parseQuery, publicRoomsPath, toApiParams, toMan } from './searchQuery'
 import type { PublicSearch } from './searchQuery'
 import { BTN, BTN_SM, CARD, CHIP, CHIP_OFF, GHOST, INPUT, METHOD_LABEL, PRIMARY } from './styles'
 
@@ -15,6 +17,7 @@ export default function PublicRoomsPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const search = fromSearchParams(params)
+  const [entry, setEntry] = useState<EntryStart | null>(null)
   const { data } = useQuery({
     queryKey: ['publicRooms', toApiParams(search)],
     queryFn: () => searchPublicRooms(toApiParams(search)),
@@ -34,8 +37,11 @@ export default function PublicRoomsPage() {
           <div className="mt-1 text-[15px] text-muted">지금 만들어진 공개방 전체 · 수입이 비슷한 사람끼리 모일 수 있어요</div>
         </div>
         <div className="ml-auto flex flex-wrap gap-1.5">
-          {/* CHL-102 방 만들기(공개방)를 만들 때 연결한다. */}
-          <button type="button" className={`${BTN} ${PRIMARY}`}>
+          <button
+            type="button"
+            className={`${BTN} ${PRIMARY}`}
+            onClick={() => setEntry({ kind: 'create', draft: { roomType: 'PUBLIC' } })}
+          >
             + 공개방 만들기
           </button>
         </div>
@@ -46,7 +52,9 @@ export default function PublicRoomsPage() {
         <div className={CARD}>
           <h2 className="m-0 mb-2 text-[17px] font-bold tracking-[-0.2px]">공개방 {data.totalCount}개</h2>
           {data.items.length ? (
-            data.items.map((room) => <RoomRow key={room.roomId} room={room} />)
+            data.items.map((room) => (
+              <RoomRow key={room.roomId} room={room} onJoin={() => setEntry({ kind: 'publicRoom', roomId: room.roomId })} />
+            ))
           ) : (
             <div className="flex flex-col items-center justify-center gap-1.5 px-2.5 py-[26px] text-center text-muted">
               조건에 맞는 공개방이 없어요
@@ -57,14 +65,30 @@ export default function PublicRoomsPage() {
       {data && data.items.length === 0 && (
         <div className="flex flex-wrap items-center gap-2.5 rounded-[18px] bg-accent-soft p-[22px]">
           <span className="text-[13px] text-muted">원하는 방이 없나요?</span>
-          {/* CHL-102 방 만들기(조건 자동 입력)를 만들 때 연결한다. */}
-          <button type="button" className={`${BTN_SM} ${PRIMARY}`}>
+          <button
+            type="button"
+            className={`${BTN_SM} ${PRIMARY}`}
+            onClick={() => setEntry({ kind: 'create', draft: draftFromSearch(search) })}
+          >
             이 조건으로 방 만들기
           </button>
         </div>
       )}
+      {entry && <RoomEntryFlow start={entry} onClose={() => setEntry(null)} />}
     </>
   )
+}
+
+/** '이 조건으로 방 만들기': 검색한 태그·참여 수입 범위·한도 방식으로 공개방 만들기를 채운다. */
+function draftFromSearch(search: PublicSearch) {
+  const ranged = search.incomeMin > 0 || search.incomeMax < INCOME_TOP
+  return {
+    roomType: 'PUBLIC' as const,
+    tags: parseQuery(search.q).tags.filter((tag) => tag.length <= 10).slice(0, 5),
+    limitMethod: search.limitMethod ?? 'RATIO',
+    ...(ranged ? { incomeMin: search.incomeMin, incomeMax: search.incomeMax } : {}),
+    fromSearch: true,
+  }
 }
 
 function SearchForm({ initial, onApply }: { initial: PublicSearch; onApply: (search: PublicSearch) => void }) {
@@ -132,7 +156,7 @@ function SearchForm({ initial, onApply }: { initial: PublicSearch; onApply: (sea
   )
 }
 
-function RoomRow({ room }: { room: PublicRoom }) {
+function RoomRow({ room, onJoin }: { room: PublicRoom; onJoin: () => void }) {
   const joined = room.blockReason === 'ALREADY_MEMBER'
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
@@ -152,8 +176,12 @@ function RoomRow({ room }: { room: PublicRoom }) {
         {room.memberCount}/{room.capacity}명
       </span>
       <StatusTags room={room} />
-      {/* CHL-105 참여 확인(JON-02)을 만들 때 연결한다. */}
-      <button type="button" disabled={!room.joinable} className={`${BTN_SM} ${room.joinable ? PRIMARY : GHOST}`}>
+      <button
+        type="button"
+        disabled={!room.joinable}
+        className={`${BTN_SM} ${room.joinable ? PRIMARY : GHOST}`}
+        onClick={onJoin}
+      >
         {joined ? '참여 중' : '참여하기'}
       </button>
     </div>
