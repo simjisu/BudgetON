@@ -3,8 +3,8 @@ import { won } from '../entry/entryText'
 import { Bar, Donut } from './parts'
 import { CATEGORY_LABEL, chartColor, limitButtonText, pctText } from './roomText'
 
-/** 카테고리 소진율 막대 색. 방 화면 상태 표시와 같은 기준(70% 주의, 90% 위험) */
-const rateColor = (rate: number) => (rate >= 90 ? 'var(--danger)' : rate >= 70 ? 'var(--warn)' : 'var(--accent)')
+/** 카테고리 소진율 막대 색. 카테고리 경고 알림과 같은 기준(80%·100%). 방 화면 상태 표시(70%·90%)와는 다르다 */
+const rateColor = (rate: number) => (rate >= 100 ? 'var(--danger)' : rate >= 80 ? 'var(--warn)' : 'var(--accent)')
 
 /** 내 현황(나만 보임): 카테고리별 소비 현황 표와 내 소비 요약 */
 export default function MyStatusTab({ room }: { room: RoomDetail }) {
