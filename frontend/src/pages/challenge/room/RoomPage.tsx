@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { getRoomDetail } from '../../../api/roomApi'
@@ -16,6 +17,7 @@ const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사�
 export default function RoomPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [joinedRoomId, setJoinedRoomId] = useState<number | null>(null)
   const roomId = Number(useParams().roomId)
   const validId = Number.isInteger(roomId) && roomId > 0
   const { data: room, error, refetch } = useQuery({
@@ -26,11 +28,19 @@ export default function RoomPage() {
 
   const notFound = !validId || (error instanceof ApiError && error.code === 'ROOM_NOT_FOUND')
   if (notFound) {
-    // 참여할 수 있는 공개방이면 참여 확인(CHL-105)을 띄운다. 닫으면 사이트 안의 직전 화면으로,
+    // 참여할 수 있는 공개방이면 참여 확인(CHL-105)을 띄운다. 참여하지 않고 닫으면 사이트 안의 직전 화면으로,
     // 직전 화면이 없으면(주소를 직접 열었거나 다른 사이트에서 옴) 챌린지 홈으로 간다.
+    // 참여하면 팝업만 닫고 이 방 화면을 다시 불러온다(RoomEntryFlow가 다시 불러오기를 요청한다).
     if (error instanceof ApiError && error.joinableRoomId) {
+      if (joinedRoomId === roomId) return null
       const close = () => (location.key === 'default' ? navigate('/challenges') : navigate(-1))
-      return <RoomEntryFlow start={{ kind: 'publicRoom', roomId: error.joinableRoomId }} onClose={close} />
+      return (
+        <RoomEntryFlow
+          start={{ kind: 'publicRoom', roomId: error.joinableRoomId }}
+          onClose={close}
+          onFinish={() => setJoinedRoomId(roomId)}
+        />
+      )
     }
     return <NotFoundPage message={NOT_MEMBER} onGoHome={() => navigate('/')} />
   }
