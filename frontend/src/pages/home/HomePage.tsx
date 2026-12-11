@@ -2,8 +2,11 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { expenseKeys, getExpenseCalendar, getExpenses, getMonthlySummary } from '../../api/expenseApi'
 import { getHome, homeQueryKey } from '../../api/homeApi'
+import type { Expense } from '../../types/expense'
 import ErrorPage from '../status/ErrorPage'
 import ExpenseCalendarCard from './ExpenseCalendarCard'
+import ExpenseDeleteModal from './ExpenseDeleteModal'
+import ExpenseFormModal from './ExpenseFormModal'
 import { addMonths, DOW, parseYmd, todayYmd } from './format'
 import MonthlySummaryCard from './MonthlySummaryCard'
 import RoomCards from './RoomCards'
@@ -12,6 +15,9 @@ import { SKELETON } from './styles'
 // 임시 이름. 지수님의 공통 내 정보 조회(useMe)가 생기면 그 응답의 name(nickname 아님)으로 바꾼다.
 const TEMP_NAME = '환희'
 
+/** 열려 있는 가계부 팝업: HOM-101 작성 · HOM-102 수정 · HOM-103 삭제 확인 */
+type ExpensePopup = { kind: 'write' } | { kind: 'edit'; expense: Expense } | { kind: 'delete'; expense: Expense } | null
+
 /** HOM-001 홈 · HOM-002 빈 홈 (참여 중인 방이 없으면 방 카드 자리만 빈 홈 안내로 바뀐다) */
 export default function HomePage() {
   const today = todayYmd()
@@ -19,6 +25,7 @@ export default function HomePage() {
   const [summaryMonth, setSummaryMonth] = useState(thisMonth)
   const [calendarMonth, setCalendarMonth] = useState(thisMonth)
   const [selectedDate, setSelectedDate] = useState(today)
+  const [popup, setPopup] = useState<ExpensePopup>(null)
 
   // 달·날짜를 바꿔 다시 불러오는 동안에는 원래 내용을 그대로 둔다(keepPreviousData)
   const home = useQuery({ queryKey: homeQueryKey, queryFn: getHome })
@@ -45,6 +52,11 @@ export default function HomePage() {
   }
 
   const monthOptions = Array.from({ length: 6 }, (_, i) => addMonths(thisMonth, -i))
+  const closePopup = () => setPopup(null)
+  const selectDate = (date: string) => {
+    setSelectedDate(date)
+    setCalendarMonth(date.slice(0, 7))
+  }
 
   return (
     <>
@@ -86,16 +98,52 @@ export default function HomePage() {
             today={today}
             selectedDate={selectedDate}
             dayPage={dayPage.data}
-            onSelectDate={(date) => {
-              setSelectedDate(date)
-              setCalendarMonth(date.slice(0, 7))
-            }}
+            onSelectDate={selectDate}
             onMoveMonth={(months) => setCalendarMonth(addMonths(calendarMonth, months))}
+            onWrite={() => setPopup({ kind: 'write' })}
+            onEdit={(expense) => setPopup({ kind: 'edit', expense })}
+            onDelete={(expense) => setPopup({ kind: 'delete', expense })}
           />
         ) : (
           <div className={`${SKELETON} h-[420px] flex-[2_1_560px]`} />
         )}
       </div>
+
+      {popup && calendar.data && (
+        <>
+          {popup.kind === 'write' && (
+            <ExpenseFormModal
+              writableFrom={calendar.data.writableFrom}
+              writableTo={calendar.data.writableTo}
+              initialDate={selectedDate}
+              onClose={closePopup}
+              onSaved={(saved) => {
+                // 기록한 날짜를 고르고 그 달 달력으로 옮긴다(레퍼런스 HTML과 같음)
+                selectDate(saved.spentOn)
+                closePopup()
+              }}
+            />
+          )}
+          {popup.kind === 'edit' && (
+            <ExpenseFormModal
+              writableFrom={calendar.data.writableFrom}
+              writableTo={calendar.data.writableTo}
+              expense={popup.expense}
+              onClose={closePopup}
+              onSaved={closePopup}
+              onDelete={() => setPopup({ kind: 'delete', expense: popup.expense })}
+            />
+          )}
+          {popup.kind === 'delete' && (
+            <ExpenseDeleteModal
+              expense={popup.expense}
+              writableFrom={calendar.data.writableFrom}
+              writableTo={calendar.data.writableTo}
+              onClose={closePopup}
+            />
+          )}
+        </>
+      )}
     </>
   )
 }

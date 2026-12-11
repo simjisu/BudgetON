@@ -1,4 +1,4 @@
-// 가계부 EXP-04·05·06 (API 설계서 02_API_04_가계부, DTO 명세, 04_코드값). 금액은 원
+// 가계부 EXP-01~06 (API 설계서 02_API_04_가계부, DTO 명세, 04_코드값). 금액은 원
 
 export type Category =
   | 'FOOD'
@@ -33,6 +33,17 @@ export type Expense = {
   amount: number
   /** 기록한 시각(ISO 8601) */
   createdAt: string
+}
+
+/** ExpenseRequestDto (EXP-01 작성·EXP-02 수정) */
+export type ExpenseRequest = {
+  /** yyyy-MM-dd · 지난달 1일~다음 달 말일 */
+  spentOn: string
+  category: Category
+  /** 0~30자 · 비어 있으면 null */
+  subCategory: string | null
+  /** 1~10,000,000 */
+  amount: number
 }
 
 /** GET /api/expenses 조건. page는 0부터 */
