@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import AppLayout from '../layouts/AppLayout'
 import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
+import HomePage from '../pages/home/HomePage'
 import NotFoundRoute from './NotFoundRoute'
 import PlaceholderPage from './PlaceholderPage'
 import RouteError from './RouteError'
@@ -28,7 +29,7 @@ const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           // 장환희
-          todo('/', 'HOM-001·002', '홈'),
+          { path: '/', element: <HomePage /> },
           todo('/records', 'HIS-001~003', '기록'), // 탭은 ?tab=ledger|challenge|report
           todo('/ai', 'AIA-001', 'AI 도우미'),
           todo('/notifications', 'NTF-001', '알림'),

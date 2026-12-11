@@ -1,0 +1,101 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { expenseKeys, getExpenseCalendar, getExpenses, getMonthlySummary } from '../../api/expenseApi'
+import { getHome, homeQueryKey } from '../../api/homeApi'
+import ErrorPage from '../status/ErrorPage'
+import ExpenseCalendarCard from './ExpenseCalendarCard'
+import { addMonths, DOW, parseYmd, todayYmd } from './format'
+import MonthlySummaryCard from './MonthlySummaryCard'
+import RoomCards from './RoomCards'
+import { SKELETON } from './styles'
+
+// 임시 이름. 지수님의 공통 내 정보 조회(useMe)가 생기면 그 응답의 name(nickname 아님)으로 바꾼다.
+const TEMP_NAME = '환희'
+
+/** HOM-001 홈 · HOM-002 빈 홈 (참여 중인 방이 없으면 방 카드 자리만 빈 홈 안내로 바뀐다) */
+export default function HomePage() {
+  const today = todayYmd()
+  const thisMonth = today.slice(0, 7)
+  const [summaryMonth, setSummaryMonth] = useState(thisMonth)
+  const [calendarMonth, setCalendarMonth] = useState(thisMonth)
+  const [selectedDate, setSelectedDate] = useState(today)
+
+  // 달·날짜를 바꿔 다시 불러오는 동안에는 원래 내용을 그대로 둔다(keepPreviousData)
+  const home = useQuery({ queryKey: homeQueryKey, queryFn: getHome })
+  const summary = useQuery({
+    queryKey: expenseKeys.monthlySummary(summaryMonth),
+    queryFn: () => getMonthlySummary(summaryMonth),
+    placeholderData: keepPreviousData,
+  })
+  const calendar = useQuery({
+    queryKey: expenseKeys.calendar(calendarMonth),
+    queryFn: () => getExpenseCalendar(calendarMonth),
+    placeholderData: keepPreviousData,
+  })
+  const dayParams = { from: selectedDate, to: selectedDate, size: 100 }
+  const dayPage = useQuery({
+    queryKey: expenseKeys.list(dayParams),
+    queryFn: () => getExpenses(dayParams),
+    placeholderData: keepPreviousData,
+  })
+
+  const failed = [home, summary, calendar, dayPage].filter((q) => q.isError)
+  if (failed.length > 0) {
+    return <ErrorPage onRetry={() => failed.forEach((q) => void q.refetch())} />
+  }
+
+  const monthOptions = Array.from({ length: 6 }, (_, i) => addMonths(thisMonth, -i))
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-2.5">
+        <div>
+          <h1 className="m-0 text-[28px] leading-[1.25] font-bold tracking-[-0.5px] text-balance">
+            {TEMP_NAME} 님, 오늘도 알뜰하게 시작해요
+          </h1>
+          {home.data ? (
+            <div className="mt-1 text-[15px] text-muted">
+              참여 중인 챌린지 {home.data.joinedCount}/{home.data.maxRooms} · {today.replace(/-/g, '.')} (
+              {DOW[parseYmd(today).getDay()]})
+            </div>
+          ) : (
+            <div className={`${SKELETON} mt-1 h-6 w-[260px]`} />
+          )}
+        </div>
+      </div>
+
+      {home.data ? (
+        <RoomCards home={home.data} />
+      ) : (
+        <div className="grid grid-cols-3 gap-[18px]">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={`${SKELETON} h-[200px]`} />
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-stretch gap-5">
+        {summary.data ? (
+          <MonthlySummaryCard summary={summary.data} monthOptions={monthOptions} onMonthChange={setSummaryMonth} />
+        ) : (
+          <div className={`${SKELETON} h-[420px] flex-[1_1_380px]`} />
+        )}
+        {calendar.data ? (
+          <ExpenseCalendarCard
+            calendar={calendar.data}
+            today={today}
+            selectedDate={selectedDate}
+            dayPage={dayPage.data}
+            onSelectDate={(date) => {
+              setSelectedDate(date)
+              setCalendarMonth(date.slice(0, 7))
+            }}
+            onMoveMonth={(months) => setCalendarMonth(addMonths(calendarMonth, months))}
+          />
+        ) : (
+          <div className={`${SKELETON} h-[420px] flex-[2_1_560px]`} />
+        )}
+      </div>
+    </>
+  )
+}
