@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { MemberRate, RoomDetail } from '../../../types/room'
+import type { MemberRate, RoomDetail, ShareBucket } from '../../../types/room'
 import { md } from '../entry/entryText'
 import Tag from '../public/Tag'
 import MyStatusTab from './MyStatusTab'
@@ -120,8 +120,11 @@ function PeopleTab({ members }: { members: MemberRate[] }) {
     <div className="px-[22px] py-[18px]">
       <div className="grid grid-cols-4 gap-3.5">
         {members.map((m) => {
-          const shares = [...m.categoryShares].sort((a, b) => b.ratio - a.ratio)
-          const top = shares[0]
+          // 서버는 0%인 묶음을 빼고 보낸다(지출이 없으면 빈 목록). 빠진 묶음은 0%로 채워 7개를 모두 보여 준다.
+          const shares = (Object.keys(BUCKET) as ShareBucket[])
+            .map((bucket) => ({ bucket, ratio: m.categoryShares.find((s) => s.bucket === bucket)?.ratio ?? 0 }))
+            .sort((a, b) => b.ratio - a.ratio)
+          const top = shares[0].ratio > 0 ? shares[0] : null
           return (
             <div key={m.memberId} className={`rounded-[14px] border border-line p-3.5 ${m.me ? 'bg-accent-soft' : ''}`}>
               <div className="mb-2 flex flex-wrap items-center gap-2.5">
