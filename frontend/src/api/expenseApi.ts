@@ -1,5 +1,19 @@
-import { mockExpenseCalendar, mockExpenseList, mockMonthlySummary } from '../mocks/expenses'
-import type { ExpenseCalendar, ExpenseListParams, ExpensePage, MonthlySummary } from '../types/expense'
+import {
+  mockCreateExpense,
+  mockDeleteExpense,
+  mockExpenseCalendar,
+  mockExpenseList,
+  mockMonthlySummary,
+  mockUpdateExpense,
+} from '../mocks/expenses'
+import type {
+  Expense,
+  ExpenseCalendar,
+  ExpenseListParams,
+  ExpensePage,
+  ExpenseRequest,
+  MonthlySummary,
+} from '../types/expense'
 import { api } from './client'
 
 // 로그인이 붙으면 false로 바꾼다. 서버 연결을 확인하면 이 줄과 mocks/expenses.ts를 지운다.
@@ -11,6 +25,21 @@ export const expenseKeys = {
   list: (params: ExpenseListParams) => ['expenses', 'list', params] as const,
   monthlySummary: (month: string) => ['expenses', 'monthly-summary', month] as const,
   calendar: (month: string) => ['expenses', 'calendar', month] as const,
+}
+
+/** EXP-01 POST /api/expenses */
+export function createExpense(body: ExpenseRequest): Promise<Expense> {
+  return USE_MOCK ? mockCreateExpense(body) : api.post<Expense>('/expenses', body)
+}
+
+/** EXP-02 PUT /api/expenses/{expenseId} */
+export function updateExpense(expenseId: number, body: ExpenseRequest): Promise<Expense> {
+  return USE_MOCK ? mockUpdateExpense(expenseId, body) : api.put<Expense>(`/expenses/${expenseId}`, body)
+}
+
+/** EXP-03 DELETE /api/expenses/{expenseId} (성공하면 204, 돌려주는 값 없음) */
+export function deleteExpense(expenseId: number): Promise<void> {
+  return USE_MOCK ? mockDeleteExpense(expenseId) : api.delete(`/expenses/${expenseId}`)
 }
 
 /** EXP-04 GET /api/expenses */

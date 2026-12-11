@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router'
-import { CATEGORY_LABEL, type ExpenseCalendar, type ExpensePage } from '../../types/expense'
+import { CATEGORY_LABEL, type Expense, type ExpenseCalendar, type ExpensePage } from '../../types/expense'
 import { addDays, addMonths, DOW, md, parseYmd, short, won } from './format'
 import { BTN_SM, CARD, CHIP, CHIP_XS, GHOST, H2, PRIMARY, SKELETON } from './styles'
 
@@ -11,10 +11,26 @@ type Props = {
   dayPage: ExpensePage | undefined
   onSelectDate: (date: string) => void
   onMoveMonth: (months: number) => void
+  /** HOM-101 가계부 작성 */
+  onWrite: () => void
+  /** HOM-102 가계부 수정 */
+  onEdit: (expense: Expense) => void
+  /** HOM-103 가계부 삭제 확인 */
+  onDelete: (expense: Expense) => void
 }
 
 /** HOM-001 'n월 지출 기록' 카드: 달력(EXP-06)과 선택한 날 내역(EXP-04) */
-export default function ExpenseCalendarCard({ calendar, today, selectedDate, dayPage, onSelectDate, onMoveMonth }: Props) {
+export default function ExpenseCalendarCard({
+  calendar,
+  today,
+  selectedDate,
+  dayPage,
+  onSelectDate,
+  onMoveMonth,
+  onWrite,
+  onEdit,
+  onDelete,
+}: Props) {
   const navigate = useNavigate()
   const [year, month] = calendar.month.split('-').map(Number)
   const editable = selectedDate >= calendar.writableFrom && selectedDate <= calendar.writableTo
@@ -44,8 +60,7 @@ export default function ExpenseCalendarCard({ calendar, today, selectedDate, day
       <div className="flex min-w-0 flex-[2_1_280px] flex-col gap-2.5">
         <div className="flex min-h-[34px] items-center justify-end">
           {editable && (
-            // HOM-101 가계부 작성 팝업은 다음 PR에서 연결한다(날짜는 selectedDate로 미리 채움).
-            <button type="button" className={`${BTN_SM} ${PRIMARY}`}>
+            <button type="button" className={`${BTN_SM} ${PRIMARY}`} onClick={onWrite}>
               + 가계부 작성
             </button>
           )}
@@ -73,11 +88,10 @@ export default function ExpenseCalendarCard({ calendar, today, selectedDate, day
                         <b className="text-[12px] whitespace-nowrap tabular-nums">-{won(e.amount)}</b>
                         {editable && (
                           <>
-                            {/* HOM-102 수정·HOM-103 삭제 팝업은 다음 PR에서 연결한다. */}
-                            <button type="button" className={CHIP_XS}>
+                            <button type="button" className={CHIP_XS} onClick={() => onEdit(e)}>
                               수정
                             </button>
-                            <button type="button" className={CHIP_XS}>
+                            <button type="button" className={CHIP_XS} onClick={() => onDelete(e)}>
                               삭제
                             </button>
                           </>

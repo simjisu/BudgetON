@@ -1,5 +1,6 @@
-// EXP-04·05·06 임시 데이터. 로그인이 붙어 api/expenseApi.ts의 USE_MOCK을 false로 바꾸면 이 파일을 지운다.
+// EXP-01~06 임시 데이터. 로그인이 붙어 api/expenseApi.ts의 USE_MOCK을 false로 바꾸면 이 파일을 지운다.
 // 지출 목록 하나에서 월 요약·달력·날짜별 내역을 모두 계산해 세 카드의 숫자가 서로 맞는다.
+// 작성·수정·삭제는 이 목록을 바로 바꾼다(새로 고침하면 처음 목록으로 돌아간다).
 import { addDays, addMonths, todayYmd } from '../pages/home/format'
 import type {
   Category,
@@ -7,6 +8,7 @@ import type {
   ExpenseCalendar,
   ExpenseListParams,
   ExpensePage,
+  ExpenseRequest,
   MonthlySummary,
 } from '../types/expense'
 
@@ -39,6 +41,32 @@ function buildExpenses(): Expense[] {
 }
 
 const EXPENSES = buildExpenses()
+let nextId = EXPENSES.length + 1
+
+/** 버튼이 '기록하는 중…'으로 바뀌는 것을 볼 수 있게 서버처럼 잠깐 기다린다(레퍼런스 HTML과 같은 0.6초) */
+const wait = () => new Promise((resolve) => setTimeout(resolve, 600))
+
+export async function mockCreateExpense(body: ExpenseRequest): Promise<Expense> {
+  await wait()
+  const expense: Expense = { expenseId: nextId++, ...body, createdAt: new Date().toISOString() }
+  EXPENSES.push(expense)
+  return expense
+}
+
+export async function mockUpdateExpense(expenseId: number, body: ExpenseRequest): Promise<Expense> {
+  await wait()
+  const expense = EXPENSES.find((e) => e.expenseId === expenseId)!
+  Object.assign(expense, body)
+  return { ...expense }
+}
+
+export async function mockDeleteExpense(expenseId: number): Promise<void> {
+  await wait()
+  EXPENSES.splice(
+    EXPENSES.findIndex((e) => e.expenseId === expenseId),
+    1,
+  )
+}
 
 const sum = (list: Expense[]) => list.reduce((total, e) => total + e.amount, 0)
 const inMonth = (month: string) => EXPENSES.filter((e) => e.spentOn.startsWith(month))
