@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import AppLayout from '../layouts/AppLayout'
+import LoginPage from '../pages/auth/LoginPage'
 import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
 import HomePage from '../pages/home/HomePage'
 import NotFoundRoute from './NotFoundRoute'
@@ -19,7 +20,7 @@ const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       // 계정 (심지수) — 사이드 메뉴가 없는 화면
-      todo('/login', 'SYS-001', '로그인'),
+      { path: '/login', element: <LoginPage /> },
       todo('/signup', 'SYS-002', '회원가입'),
       todo('/signup/verify', 'SYS-003', '이메일 인증'),
       todo('/find-id', 'SYS-004·005', '아이디 찾기'),
