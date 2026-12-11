@@ -12,9 +12,11 @@ export default function ProgressTop({ room }: { room: RoomDetail }) {
   const dayNo = round.dayNo ?? 0
   const progress = round.progressRate ?? 0
   const myRate = myLimit.burnRate ?? 0
-  const myCategoriesOk = myLimit.categories.every((c) => c.burnRate === null || c.burnRate <= 100)
-  const okCount = room.members.filter((m) => (m.me ? myRate <= 100 && myCategoriesOk : (m.burnRate ?? 0) <= 100)).length
-  const ringColor = myRate >= 100 ? 'var(--danger)' : myRate >= 80 ? 'var(--warn)' : 'var(--accent)'
+  // 한도 안 인원: 나도 다른 사람처럼 전체 소진율만 본다(다른 사람의 카테고리 소진율은 오지 않는다).
+  const okCount = room.members.filter((m) => (m.burnRate ?? 0) <= 100).length
+  // 원 색은 방 화면 상태 표시(MemberLevel, 70%·90%)를 따른다.
+  const myLevel = room.members.find((m) => m.me)?.level
+  const ringColor = myLevel ? LEVEL[myLevel].color : 'var(--accent)'
 
   return (
     <>
