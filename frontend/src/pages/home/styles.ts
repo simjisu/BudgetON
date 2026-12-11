@@ -6,7 +6,7 @@ export const BTN = `${BTN_BASE} h-[42px] px-5`
 export const BTN_SM = `${BTN_BASE} h-[34px] px-3.5 text-[13px]`
 export const PRIMARY = 'border-btn bg-btn text-btn-fg'
 export const GHOST = 'border-line bg-surface text-fg enabled:hover:bg-sunk'
-export const DANGER = 'border-danger bg-danger text-surface'
+export const DANGER = 'border-danger bg-danger text-white'
 export const CHIP =
   'inline-flex h-8 items-center gap-1.5 rounded-2xl border border-line bg-surface px-[13px] text-[13px] whitespace-nowrap'
 /** 고른 칩(.chip.on) */
