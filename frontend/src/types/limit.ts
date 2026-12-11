@@ -28,3 +28,29 @@ export type LimitReference = {
   threeMonthAverage: number
   recommendedLimit: number
 }
+
+/** 카테고리별 내 한도 현황(CategoryLimitDto). 금액은 원 */
+export type CategoryLimit = {
+  category: Category
+  limitable: boolean
+  spentAmount: number
+  limitAmount: number | null
+  remainingAmount: number | null
+  burnRate: number | null
+}
+
+/** 내 한도(MyLimitDto) — ROM-03·LIM-02·LIM-03 응답. 본인에게만 온다 */
+export type MyLimit = {
+  limitMode: LimitMode
+  baseIncome: number | null
+  ratio: number | null
+  limitAmount: number
+  spentAmount: number
+  remainingAmount: number
+  /** 시작 전이면 null */
+  burnRate: number | null
+  /** 시작 전이면 null */
+  todayRecommended: number | null
+  freeChange: boolean
+  categories: CategoryLimit[]
+}

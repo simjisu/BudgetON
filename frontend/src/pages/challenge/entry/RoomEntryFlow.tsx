@@ -47,6 +47,8 @@ export default function RoomEntryFlow({ start, onClose }: { start: EntryStart; o
 
   const finish = (roomId: number, message: string) => {
     void queryClient.invalidateQueries({ queryKey: ['publicRooms'] })
+    // 공개방 참여 확인을 방 화면(/rooms/{roomId})에서 띄웠으면 그 화면을 다시 불러온다.
+    void queryClient.invalidateQueries({ queryKey: ['room', roomId] })
     onClose()
     toast(message)
     navigate(`/rooms/${roomId}`)

@@ -1,5 +1,6 @@
+import { mockRoomDetail } from '../mocks/roomDetail'
 import { mockCreateRoom, mockJoinRoom, mockPreviewByCode, mockPreviewByRoom } from '../mocks/roomEntry'
-import type { JoinPreview, JoinRequest, RoomCreateRequest, RoomIdResponse } from '../types/room'
+import type { JoinPreview, JoinRequest, RoomCreateRequest, RoomDetail, RoomIdResponse } from '../types/room'
 
 // 로그인이 필요한 API라 로그인 기능이 생길 때까지 임시 데이터를 돌려준다.
 // 로그인이 생기면 각 함수 안의 주석에 적힌 api 호출로 바꾼다(경로에 /api는 붙이지 않는다).
@@ -8,6 +9,12 @@ import type { JoinPreview, JoinRequest, RoomCreateRequest, RoomIdResponse } from
 export async function createRoom(body: RoomCreateRequest): Promise<RoomIdResponse> {
   // return api.post<RoomIdResponse>('/rooms', body)
   return mockCreateRoom(body)
+}
+
+/** ROM-03 GET /api/rooms/{roomId} */
+export async function getRoomDetail(roomId: number): Promise<RoomDetail> {
+  // return api.get<RoomDetail>(`/rooms/${roomId}`)
+  return mockRoomDetail(roomId)
 }
 
 /** JON-01 GET /api/rooms/join-preview?code= */
