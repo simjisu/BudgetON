@@ -13,21 +13,21 @@ function serverError(status: number, code: string): ApiError {
 /** 초대 코드 예시: JOIN01은 참여할 수 있고, FULL01·LATE01은 참여할 수 없다. 그 밖의 코드는 없는 코드 */
 const CODE_ROOMS: Record<string, JoinPreview> = {
   JOIN01: {
-    roomId: 101, name: '자취생 식비 모임', roomType: 'INVITE', tags: ['자취', '식비'], inviteCode: 'JOIN01',
-    ownerName: '하늘', roundNo: 1, startDate: dayFromToday(-3), endDate: dayFromToday(26), phase: 'IN_PROGRESS',
+    roomId: 101, name: '점심값 아끼는 방', roomType: 'INVITE', tags: ['도시락', '집밥'], inviteCode: 'JOIN01',
+    ownerName: '예린', roundNo: 1, startDate: dayFromToday(-3), endDate: dayFromToday(26), phase: 'IN_PROGRESS',
     recruiting: true, dayNo: 4, daysUntilStart: null, memberCount: 2, capacity: 4, limitMethod: 'FIXED',
-    fixedLimit: 450_000, incomeMin: null, incomeMax: null,
-    rules: [{ ruleId: 1, content: '배달은 주 1회까지' }, { ruleId: 2, content: '카페는 텀블러 들고 갈 때만' }],
+    fixedLimit: 380_000, incomeMin: null, incomeMax: null,
+    rules: [{ ruleId: 1, content: '외식은 주 2회까지' }, { ruleId: 2, content: '점심은 1만 원 안에서' }],
     joinable: true, blockReason: null,
   },
   FULL01: {
-    roomId: 102, name: '정원 마감 방', roomType: 'INVITE', tags: [], inviteCode: 'FULL01', ownerName: '수연',
+    roomId: 102, name: '정원 마감 방', roomType: 'INVITE', tags: [], inviteCode: 'FULL01', ownerName: '서윤',
     roundNo: 1, startDate: dayFromToday(2), endDate: dayFromToday(31), phase: 'NOT_STARTED', recruiting: true,
     dayNo: null, daysUntilStart: 2, memberCount: 2, capacity: 2, limitMethod: 'RATIO', fixedLimit: null,
     incomeMin: null, incomeMax: null, rules: [], joinable: false, blockReason: 'FULL',
   },
   LATE01: {
-    roomId: 103, name: '참여 기간 지난 방', roomType: 'INVITE', tags: [], inviteCode: 'LATE01', ownerName: '민준',
+    roomId: 103, name: '참여 기간 지난 방', roomType: 'INVITE', tags: [], inviteCode: 'LATE01', ownerName: '태오',
     roundNo: 2, startDate: dayFromToday(-20), endDate: dayFromToday(9), phase: 'IN_PROGRESS', recruiting: false,
     dayNo: 21, daysUntilStart: null, memberCount: 3, capacity: 4, limitMethod: 'RATIO', fixedLimit: null,
     incomeMin: null, incomeMax: null, rules: [], joinable: false, blockReason: 'PERIOD_OVER',
