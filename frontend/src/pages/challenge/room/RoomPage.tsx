@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { getRoomDetail } from '../../../api/roomApi'
 import PlaceholderPage from '../../../router/PlaceholderPage'
@@ -15,6 +15,7 @@ const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사�
 /** CHL-003 모집 중 · CHL-004 진행 중 (/rooms/:roomId). 판정 대기·판정 완료(CHL-005·006)는 다음 작업 */
 export default function RoomPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const roomId = Number(useParams().roomId)
   const validId = Number.isInteger(roomId) && roomId > 0
   const { data: room, error, refetch } = useQuery({
@@ -25,9 +26,11 @@ export default function RoomPage() {
 
   const notFound = !validId || (error instanceof ApiError && error.code === 'ROOM_NOT_FOUND')
   if (notFound) {
-    // 참여할 수 있는 공개방이면 참여 확인(CHL-105)을 띄우고, 닫으면 챌린지 홈으로 간다.
+    // 참여할 수 있는 공개방이면 참여 확인(CHL-105)을 띄운다. 닫으면 사이트 안의 직전 화면으로,
+    // 직전 화면이 없으면(주소를 직접 열었거나 다른 사이트에서 옴) 챌린지 홈으로 간다.
     if (error instanceof ApiError && error.joinableRoomId) {
-      return <RoomEntryFlow start={{ kind: 'publicRoom', roomId: error.joinableRoomId }} onClose={() => navigate('/challenges')} />
+      const close = () => (location.key === 'default' ? navigate('/challenges') : navigate(-1))
+      return <RoomEntryFlow start={{ kind: 'publicRoom', roomId: error.joinableRoomId }} onClose={close} />
     }
     return <NotFoundPage message={NOT_MEMBER} onGoHome={() => navigate('/')} />
   }
