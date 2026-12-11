@@ -55,7 +55,12 @@ public class RoundCalendar {
 
 	/** 모집 중: 시작 전 또는 1~15일째 */
 	public boolean isRecruiting(Round round, LocalDate today) {
-		return !today.isAfter(dayOf(round, LAST_RECRUITING_DAY));
+		return !today.isAfter(recruitUntil(round));
+	}
+
+	/** 참여 마감일 = 15일째(시작일 + 14일) */
+	public LocalDate recruitUntil(Round round) {
+		return dayOf(round, LAST_RECRUITING_DAY);
 	}
 
 	/** 72시간 자유 변경 마감 = 4일째 0시. 중간에 들어온 사람도 같은 시각이다. */
