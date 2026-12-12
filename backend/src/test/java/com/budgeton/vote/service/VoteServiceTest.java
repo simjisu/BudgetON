@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.budgeton.common.enums.Category;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
+import com.budgeton.notification.entity.NotificationType;
+import com.budgeton.notification.event.NotificationEvent;
 import com.budgeton.room.entity.LimitMethod;
 import com.budgeton.room.entity.Room;
 import com.budgeton.room.entity.RoomMember;
@@ -32,6 +34,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -168,6 +171,10 @@ class VoteServiceTest {
 		return events.stream(BurnRateChangedEvent.class)
 				.filter(event -> event.roomId().equals(roomId(round)) && event.roundId().equals(round.getId()))
 				.count();
+	}
+
+	List<NotificationEvent> notifications(String title) {
+		return events.stream(NotificationEvent.class).filter(event -> event.title().equals(title)).toList();
 	}
 
 	void assertError(ThrowingCallable call, ErrorCode errorCode) {
@@ -459,6 +466,63 @@ class VoteServiceTest {
 		round.startJudging();
 
 		assertError(() -> voteService.cast(other.getId(), voteId, ballot(BallotChoice.YES)), ErrorCode.ROUND_JUDGING);
+	}
+
+	// ---- VOTE 알림
+
+	@Test
+	void 투표를_올리면_제안자를_뺀_참여자에게_투표_요청_알림을_보낸다() {
+		Round round = ratioRoom(today.minusDays(10));
+
+		Long voteId = voteService.propose(me.getId(), roomId(round), limitUp(700_000L)).voteId();
+
+		assertThat(notifications("투표 요청")).singleElement().satisfies(event -> {
+			assertThat(event.type()).isEqualTo(NotificationType.VOTE);
+			assertThat(event.userIds()).containsExactly(other.getId());
+			assertThat(event.voteId()).isEqualTo(voteId);
+			assertThat(event.roomId()).isEqualTo(roomId(round));
+			assertThat(event.body()).isEqualTo("투표 방 · 나 님 한도 올리기 +200,000원");
+			assertThat(event.detail()).contains("48시간 안에 투표해 주세요");
+		});
+		assertThat(notifications("투표 결과")).isEmpty();
+	}
+
+	@Test
+	void 혼자_있는_방이면_투표_요청_없이_결과_알림만_보낸다() {
+		Room room = Room.create("혼자 방", RoomType.INVITE, LimitMethod.RATIO, null, null, null, (short) 4);
+		Round round = room(room, today.minusDays(10), LimitMode.DIRECT, 500_000L, me);
+
+		voteService.propose(me.getId(), roomId(round), limitUp(700_000L));
+
+		assertThat(notifications("투표 요청")).isEmpty();
+		assertThat(notifications("투표 결과")).singleElement()
+				.satisfies(event -> assertThat(event.userIds()).containsExactly(me.getId()));
+	}
+
+	@Test
+	void 전원이_응답해_끝나면_참여자_전원에게_결과_알림을_보낸다() {
+		Round round = ratioRoom(today.minusDays(10));
+		Long voteId = voteService.propose(me.getId(), roomId(round), ruleAdd("커피 금지")).voteId();
+
+		voteService.cast(other.getId(), voteId, ballot(BallotChoice.NO));
+
+		assertThat(notifications("투표 결과")).singleElement().satisfies(event -> {
+			assertThat(event.userIds()).containsExactlyInAnyOrder(me.getId(), other.getId());
+			assertThat(event.voteId()).isEqualTo(voteId);
+			assertThat(event.body()).isEqualTo("투표 방 · 폐기됐어요");
+			assertThat(event.detail()).contains("찬성 1, 반대 1, 미응답 0");
+		});
+	}
+
+	@Test
+	void 아직_전원이_응답하지_않았으면_결과_알림을_보내지_않는다() {
+		Round round = ratioRoom(today.minusDays(10));
+		join(round, third, false, now, LimitMode.DIRECT, 500_000L);
+		Long voteId = voteService.propose(me.getId(), roomId(round), ruleAdd("커피 금지")).voteId();
+
+		voteService.cast(other.getId(), voteId, ballot(BallotChoice.YES));
+
+		assertThat(notifications("투표 결과")).isEmpty();
 	}
 
 }
