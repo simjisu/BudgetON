@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import AppLayout from '../layouts/AppLayout'
 import LoginPage from '../pages/auth/LoginPage'
 import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
+import RoomPage from '../pages/challenge/room/RoomPage'
 import HomePage from '../pages/home/HomePage'
 import NotFoundRoute from './NotFoundRoute'
 import PlaceholderPage from './PlaceholderPage'
@@ -39,7 +40,7 @@ const routes: RouteObject[] = [
           // 한지원
           todo('/challenges', 'CHL-001', '챌린지'),
           { path: '/public-rooms', element: <PublicRoomsPage /> },
-          todo('/rooms/:roomId', 'CHL-003~005', '챌린지 방'),
+          { path: '/rooms/:roomId', element: <RoomPage /> },
           todo('/results/:recordId', 'CHL-007', '챌린지 결과'),
           todo('/reports/:recordId', 'CHL-008', 'AI 리포트'),
           todo('/join/:code', 'CHL-009', '초대 링크'),
