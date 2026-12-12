@@ -6,6 +6,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 import com.budgeton.common.enums.Category;
 import com.budgeton.expense.entity.Expense;
 import com.budgeton.expense.repository.ExpenseRepository;
+import com.budgeton.notification.event.NotificationEvent;
 import com.budgeton.room.entity.LeaveType;
 import com.budgeton.room.entity.LimitMethod;
 import com.budgeton.room.entity.Room;
@@ -40,11 +41,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
-// BT-01 판정 ①~④. 로컬 DB가 켜져 있어야 한다. @Transactional이라 시험이 끝나면 저장한 내용을 되돌린다.
+// BT-01 판정 ①~④와 알림. 로컬 DB가 켜져 있어야 한다. @Transactional이라 시험이 끝나면 저장한 내용을 되돌린다.
 @SpringBootTest
 @Transactional
+@RecordApplicationEvents
 class JudgementServiceTest {
 
 	static final long LIMIT = 300_000L;
@@ -78,6 +82,9 @@ class JudgementServiceTest {
 
 	@Autowired
 	EntityManager entityManager;
+
+	@Autowired
+	ApplicationEvents events;
 
 	@Autowired
 	Clock clock;
@@ -370,6 +377,55 @@ class JudgementServiceTest {
 
 		assertThat(reload(ended).getJudgeStatus()).isEqualTo(JudgeStatus.JUDGED);
 		assertThat(reload(ongoing).getJudgeStatus()).isEqualTo(JudgeStatus.PENDING);
+	}
+
+	// ---- 알림
+
+	List<NotificationEvent> notifications(String title) {
+		return events.stream(NotificationEvent.class).filter(event -> event.title().equals(title)).toList();
+	}
+
+	NotificationEvent notificationTo(String title, User user) {
+		return notifications(title).stream().filter(event -> event.userIds().equals(List.of(user.getId())))
+				.findFirst().orElseThrow();
+	}
+
+	@Test
+	void 판정하면_사람마다_챌린지_결과와_다음_기간_한도_알림을_보낸다() {
+		Round round = endedRound(RoomType.INVITE);
+		join(round, me, true, Map.of(Category.FOOD, 100_000L));
+		join(round, friend, false);
+		spend(me, round.getStartDate(), Category.FOOD, 120_000L);
+
+		judge(round);
+
+		assertThat(notifications("챌린지 결과")).hasSize(2);
+		NotificationEvent myResult = notificationTo("챌린지 결과", me);
+		assertThat(myResult.body()).isEqualTo("판정 방 1번째 기간 결과가 나왔어요");
+		assertThat(myResult.detail()).contains("소진율 40% · 식비 한도 초과로 실패했어요");
+		assertThat(myResult.resultId()).isNotNull();
+		assertThat(notificationTo("챌린지 결과", friend).detail()).contains("소진율 0%로 성공했어요");
+
+		assertThat(notifications("다음 기간 한도 확인")).hasSize(2);
+		NotificationEvent myRenew = notificationTo("다음 기간 한도 확인", me);
+		assertThat(myRenew.body()).endsWith("부터 2번째 30일 시작");
+		assertThat(myRenew.detail()).contains("(식비 ");
+	}
+
+	@Test
+	void 진행_중_투표가_있으면_회차_종료_무효_알림을_참여자에게_보낸다() {
+		Round round = endedRound(RoomType.INVITE);
+		join(round, me, true);
+		join(round, friend, false);
+		Vote vote = voteRepository.save(Vote.openRuleAdd(round, friend, null, "더해요", "커피 금지", (short) 2, now));
+
+		judge(round);
+
+		assertThat(notifications("투표 결과")).singleElement().satisfies(event -> {
+			assertThat(event.userIds()).containsExactlyInAnyOrder(me.getId(), friend.getId());
+			assertThat(event.voteId()).isEqualTo(vote.getId());
+			assertThat(event.body()).isEqualTo("판정 방 · 회차가 끝나 투표가 무효가 됐어요");
+		});
 	}
 
 }
