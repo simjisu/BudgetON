@@ -26,4 +26,11 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
 	@Query("select v from Vote v where v.id = :id")
 	Optional<Vote> findByIdForUpdate(@Param("id") Long id);
 
+	/** 방에서 마지막으로 통과한 규칙 투표(ROM-03 lastRuleChange). 회차와 관계없이 끝난 시각이 가장 늦은 것 */
+	@Query("select v from Vote v where v.round.room.id = :roomId"
+			+ " and v.status = com.budgeton.vote.entity.VoteStatus.PASSED"
+			+ " and v.voteType in (com.budgeton.vote.entity.VoteType.RULE_CHANGE, com.budgeton.vote.entity.VoteType.RULE_ADD)"
+			+ " order by v.closedAt desc limit 1")
+	Optional<Vote> findLastPassedRuleVote(@Param("roomId") Long roomId);
+
 }
