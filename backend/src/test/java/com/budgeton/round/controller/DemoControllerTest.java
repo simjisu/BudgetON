@@ -19,6 +19,8 @@ import com.budgeton.round.repository.MemberLimitRepository;
 import com.budgeton.round.repository.RoundRepository;
 import com.budgeton.user.entity.User;
 import com.budgeton.user.repository.UserRepository;
+import com.budgeton.vote.entity.Vote;
+import com.budgeton.vote.repository.VoteRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -63,12 +65,17 @@ class DemoControllerTest {
 	MemberLimitRepository memberLimitRepository;
 
 	@Autowired
+	VoteRepository voteRepository;
+
+	@Autowired
 	Clock clock;
 
 	@MockitoBean
 	JwtDecoder jwtDecoder;
 
 	Round round;
+	User other;
+	OffsetDateTime now;
 
 	@BeforeEach
 	void setUp() {
@@ -76,10 +83,10 @@ class DemoControllerTest {
 				.header("alg", "RS256").subject("test-sub-demo-api").build());
 		when(jwtDecoder.decode("demo-api-other")).thenReturn(Jwt.withTokenValue("demo-api-other")
 				.header("alg", "RS256").subject("test-sub-demo-api-other").build());
-		OffsetDateTime now = OffsetDateTime.now(clock);
+		now = OffsetDateTime.now(clock);
 		User demo = userRepository.save(User.create("test-sub-demo-api", "demo-api@test.invalid",
 				"시연", null, "00000000313", now));
-		User other = userRepository.save(User.create("test-sub-demo-api-other", "demo-api-other@test.invalid",
+		other = userRepository.save(User.create("test-sub-demo-api-other", "demo-api-other@test.invalid",
 				"다른", null, "00000000314", now));
 
 		Room room = roomRepository.save(Room.create("시연 방", RoomType.INVITE, LimitMethod.RATIO, null, null, null,
@@ -116,6 +123,19 @@ class DemoControllerTest {
 				.header(HttpHeaders.AUTHORIZATION, DEMO_TOKEN))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+	}
+
+	@Test
+	void 시연_계정이_투표를_지금_마감하면_204_다시_마감하면_409_VOTE_CLOSED() throws Exception {
+		Vote vote = voteRepository.save(Vote.openRuleAdd(round, other, null, "더해요", "커피 금지", (short) 2, now));
+
+		mockMvc.perform(post("/api/demo/votes/{voteId}/close", vote.getId())
+				.header(HttpHeaders.AUTHORIZATION, DEMO_TOKEN))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(post("/api/demo/votes/{voteId}/close", vote.getId())
+				.header(HttpHeaders.AUTHORIZATION, DEMO_TOKEN))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("VOTE_CLOSED"));
 	}
 
 }

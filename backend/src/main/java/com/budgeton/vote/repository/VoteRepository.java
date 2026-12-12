@@ -2,6 +2,8 @@ package com.budgeton.vote.repository;
 
 import com.budgeton.vote.entity.Vote;
 import jakarta.persistence.LockModeType;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -25,5 +27,16 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select v from Vote v where v.id = :id")
 	Optional<Vote> findByIdForUpdate(@Param("id") Long id);
+
+	/** 마감 시각이 지난 진행 중 투표(BT-02 closeDue). 먼저 마감되는 것부터 */
+	@Query("select v.id from Vote v where v.status = com.budgeton.vote.entity.VoteStatus.OPEN"
+			+ " and v.deadlineAt <= :now order by v.deadlineAt")
+	List<Long> findDueIds(@Param("now") OffsetDateTime now);
+
+	/** 마감 12시간 전 안으로 들어왔고 아직 마감 전이며 리마인드를 보내지 않은 진행 중 투표(BT-02 remindDue) */
+	@Query("select v.id from Vote v where v.status = com.budgeton.vote.entity.VoteStatus.OPEN"
+			+ " and v.reminderSentAt is null and v.deadlineAt > :now and v.deadlineAt <= :remindUntil"
+			+ " order by v.deadlineAt")
+	List<Long> findRemindDueIds(@Param("now") OffsetDateTime now, @Param("remindUntil") OffsetDateTime remindUntil);
 
 }

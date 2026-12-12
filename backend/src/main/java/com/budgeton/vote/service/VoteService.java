@@ -25,18 +25,28 @@ import com.budgeton.vote.entity.VoteStatus;
 import com.budgeton.vote.repository.VoteRepository;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * VOT-02 투표 올리기 · VOT-03 투표하기.
+ * VOT-02 투표 올리기 · VOT-03 투표하기 · BT-02 48시간 마감·리마인드 · DEM-03 지금 마감하기(close).
  * VOTE 알림: 새 투표는 제안자를 뺀 참여자에게, 결론(통과·폐기·응답 부족 무효)은 지금 참여자 전원에게(커밋 뒤 저장).
  */
 @Service
 public class VoteService {
+
+	private static final Logger log = LoggerFactory.getLogger(VoteService.class);
+	/** 마감 몇 시간 전에 미응답자에게 리마인드를 보내는지 */
+	private static final Duration REMIND_BEFORE = Duration.ofHours(12);
 
 	/** AT-04 제안 사유를 비웠을 때 */
 	static final String DEFAULT_REASON = "사유 없이 올린 투표예요";
@@ -50,13 +60,14 @@ public class VoteService {
 	private final VoteTally voteTally;
 	private final NotificationMessageFactory notificationMessageFactory;
 	private final ApplicationEventPublisher eventPublisher;
+	private final TransactionTemplate tx;
 	private final Clock clock;
 
 	public VoteService(RoomAccessGuard roomAccessGuard, RoomMemberRepository roomMemberRepository,
 			RoundRepository roundRepository, MemberLimitRepository memberLimitRepository,
 			VoteRepository voteRepository, RoundCalendar roundCalendar, VoteTally voteTally,
 			NotificationMessageFactory notificationMessageFactory, ApplicationEventPublisher eventPublisher,
-			Clock clock) {
+			TransactionTemplate tx, Clock clock) {
 		this.roomAccessGuard = roomAccessGuard;
 		this.roomMemberRepository = roomMemberRepository;
 		this.roundRepository = roundRepository;
@@ -66,6 +77,7 @@ public class VoteService {
 		this.voteTally = voteTally;
 		this.notificationMessageFactory = notificationMessageFactory;
 		this.eventPublisher = eventPublisher;
+		this.tx = tx;
 		this.clock = clock;
 	}
 
@@ -187,6 +199,78 @@ public class VoteService {
 			publishResult(vote, response, roomId);
 		}
 		return response;
+	}
+
+	/** BT-02: 마감 시각이 지난 투표를 하나씩 마감한다(투표 단위 트랜잭션). 하나가 실패해도 나머지는 계속한다. */
+	public void closeDue(OffsetDateTime now) {
+		for (Long voteId : voteRepository.findDueIds(now)) {
+			try {
+				tx.executeWithoutResult(status -> close(voteId, now));
+			} catch (RuntimeException e) {
+				log.warn("투표 마감 실패 voteId={}", voteId, e);
+			}
+		}
+	}
+
+	/**
+	 * 투표 마감(BT-02 48시간, DEM-03 지금 마감하기). 순서: 회차 FOR SHARE → 투표 FOR UPDATE → 진행 중이 아니면 VOTE_CLOSED
+	 * → 응답 절반 미만 무효 · 반대 있으면 폐기 · 그 밖 통과(반영) → 참여자 전원에게 결과 알림.
+	 * deadline_at은 그대로 두고 closed_at에 기록한다.
+	 */
+	@Transactional
+	public void close(Long voteId, OffsetDateTime now) {
+		Long roomId = voteRepository.findRoomIdById(voteId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.VOTE_NOT_FOUND));
+		roundRepository.findCurrentByRoomIdForShare(roomId); // 잠금 순서(rounds → votes)를 지키려고 먼저 잠근다
+		Vote vote = voteRepository.findByIdForUpdate(voteId).orElseThrow();
+		if (!vote.isOpen()) {
+			throw new BusinessException(ErrorCode.VOTE_CLOSED);
+		}
+
+		VoteStatus status = voteTally.decideOnDeadline(vote, vote.getBallots());
+		vote.close(status, now);
+		if (status == VoteStatus.PASSED) {
+			apply(vote);
+		}
+		publishResult(vote, VoteResponseDto.of(vote, null, false), roomId);
+	}
+
+	/** BT-02: 마감 12시간 전 안으로 들어온 투표마다 리마인드(투표 단위 트랜잭션) */
+	public void remindDue(OffsetDateTime now) {
+		for (Long voteId : voteRepository.findRemindDueIds(now, now.plus(REMIND_BEFORE))) {
+			try {
+				tx.executeWithoutResult(status -> remind(voteId, now));
+			} catch (RuntimeException e) {
+				log.warn("투표 리마인드 실패 voteId={}", voteId, e);
+			}
+		}
+	}
+
+	/** 아직 응답하지 않은 투표권자에게 VOTE_REMIND. reminder_sent_at으로 한 번만 보낸다(받을 사람이 없어도 기록). */
+	private void remind(Long voteId, OffsetDateTime now) {
+		Long roomId = voteRepository.findRoomIdById(voteId).orElseThrow();
+		roundRepository.findCurrentByRoomIdForShare(roomId);
+		Vote vote = voteRepository.findByIdForUpdate(voteId).orElseThrow();
+		if (!vote.isOpen() || vote.getReminderSentAt() != null) {
+			return;
+		}
+
+		Set<Long> responded = vote.getBallots().stream()
+				.filter(ballot -> ballot.getUser() != null)
+				.map(ballot -> ballot.getUser().getId())
+				.collect(Collectors.toSet());
+		List<Long> notResponded = roomMemberRepository.findActiveByRoomId(roomId).stream()
+				.filter(member -> isEligible(member, vote))
+				.map(member -> member.getUser().getId())
+				.filter(id -> !responded.contains(id))
+				.toList();
+		vote.markReminded(now);
+		if (!notResponded.isEmpty()) {
+			Round round = vote.getRound();
+			eventPublisher.publishEvent(notificationMessageFactory.voteRemind(notResponded, roomId, round.getId(),
+					vote.getId(), round.getRoom().getName(), VoteResponseDto.of(vote, null, false).displayTitle(),
+					vote.getDeadlineAt()));
+		}
 	}
 
 	/**

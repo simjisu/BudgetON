@@ -34,4 +34,11 @@ public class DemoController {
 		return ResponseEntity.noContent().build();
 	}
 
+	/** DEM-03 투표 지금 마감하기 → 204 */
+	@PostMapping("/votes/{voteId}/close")
+	public ResponseEntity<Void> closeVoteNow(@LoginUser CurrentUser user, @PathVariable Long voteId) {
+		demoService.closeVoteNow(user.userId(), voteId);
+		return ResponseEntity.noContent().build();
+	}
+
 }

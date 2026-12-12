@@ -7,6 +7,7 @@ import com.budgeton.round.calc.RoundCalendar;
 import com.budgeton.round.entity.JudgeStatus;
 import com.budgeton.round.entity.Round;
 import com.budgeton.round.repository.RoundRepository;
+import com.budgeton.vote.repository.VoteRepository;
 import com.budgeton.vote.service.VoteService;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 시연 버튼(DEM-01 이 기간 종료하기 · DEM-02 판정 완료하기). 시연용 계정이고 그 방에 참여 중일 때만 된다.
+ * 시연 버튼(DEM-01 이 기간 종료하기 · DEM-02 판정 완료하기 · DEM-03 투표 지금 마감하기). 시연용 계정이고 그 방에 참여 중일 때만 된다.
  * 판정 알림(RESULT·LIMIT_RENEW)은 DEM-02가 부르는 JudgementService.judge가 보낸다.
  */
 @Service
@@ -23,16 +24,18 @@ public class DemoService {
 
 	private final DemoAccountGuard demoAccountGuard;
 	private final RoundRepository roundRepository;
+	private final VoteRepository voteRepository;
 	private final VoteService voteService;
 	private final JudgementService judgementService;
 	private final RoundCalendar roundCalendar;
 	private final Clock clock;
 
 	public DemoService(DemoAccountGuard demoAccountGuard, RoundRepository roundRepository,
-			VoteService voteService, JudgementService judgementService, RoundCalendar roundCalendar,
+			VoteRepository voteRepository, VoteService voteService, JudgementService judgementService, RoundCalendar roundCalendar,
 			Clock clock) {
 		this.demoAccountGuard = demoAccountGuard;
 		this.roundRepository = roundRepository;
+		this.voteRepository = voteRepository;
 		this.voteService = voteService;
 		this.judgementService = judgementService;
 		this.roundCalendar = roundCalendar;
@@ -73,6 +76,18 @@ public class DemoService {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
 		judgementService.judge(roundId);
+	}
+
+	/**
+	 * DEM-03. 48시간 마감(BT-02)과 같은 VoteService.close를 지금 시각으로 부른다.
+	 * 없는 투표면 VOTE_NOT_FOUND, 시연 계정이 아니거나 그 방에 없으면 DEMO_ONLY, 이미 끝났으면 VOTE_CLOSED.
+	 */
+	@Transactional
+	public void closeVoteNow(Long userId, Long voteId) {
+		Long roomId = voteRepository.findRoomIdById(voteId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.VOTE_NOT_FOUND));
+		demoAccountGuard.check(userId, roomId);
+		voteService.close(voteId, OffsetDateTime.now(clock));
 	}
 
 	/** 없는 회차면 ROOM_NOT_FOUND, 시연 계정이 아니거나 그 방에 없으면 DEMO_ONLY. 통과하면 회차를 FOR UPDATE로 잠근다. */

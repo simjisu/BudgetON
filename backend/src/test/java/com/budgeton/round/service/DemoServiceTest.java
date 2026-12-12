@@ -21,6 +21,7 @@ import com.budgeton.round.repository.MemberLimitRepository;
 import com.budgeton.round.repository.RoundRepository;
 import com.budgeton.user.entity.User;
 import com.budgeton.user.repository.UserRepository;
+import com.budgeton.vote.entity.BallotChoice;
 import com.budgeton.vote.entity.Vote;
 import com.budgeton.vote.entity.VoteStatus;
 import com.budgeton.vote.repository.VoteRepository;
@@ -207,6 +208,40 @@ class DemoServiceTest {
 		Round round = round(today.minusDays(5));
 
 		assertError(() -> demoService.judgeNow(demo.getId(), round.getId()), ErrorCode.INVALID_INPUT);
+	}
+
+	// ---- DEM-03 투표 지금 마감하기
+
+	@Test
+	void 지금_마감하면_48시간_마감과_같이_결론을_내고_마감_시각은_그대로_둔다() {
+		Round round = round(today.minusDays(5));
+		Vote vote = Vote.openRuleAdd(round, other, null, "더해요", "커피 금지", (short) 2, now);
+		vote.addBallot(other, BallotChoice.YES, now);
+		voteRepository.save(vote);
+
+		demoService.closeVoteNow(demo.getId(), vote.getId());
+
+		entityManager.flush();
+		entityManager.clear();
+		Vote closed = voteRepository.findById(vote.getId()).orElseThrow();
+		assertThat(closed.getStatus()).isEqualTo(VoteStatus.PASSED);
+		assertThat(closed.getClosedAt()).isNotNull();
+		assertThat(closed.getDeadlineAt()).isAtSameInstantAs(closed.getCreatedAt().plus(Vote.VOTING_PERIOD));
+		assertThat(roomRepository.findById(round.getRoom().getId()).orElseThrow().getRules())
+				.extracting(rule -> rule.getContent()).contains("커피 금지");
+		assertThat(events.stream(NotificationEvent.class)).singleElement()
+				.satisfies(event -> assertThat(event.body()).isEqualTo("시연 방 · 통과했어요"));
+	}
+
+	@Test
+	void 투표_마감_오류() {
+		Round round = round(today.minusDays(5));
+		Vote vote = voteRepository.save(Vote.openRuleAdd(round, other, null, "더해요", "커피 금지", (short) 2, now));
+
+		assertError(() -> demoService.closeVoteNow(demo.getId(), -1L), ErrorCode.VOTE_NOT_FOUND);
+		assertError(() -> demoService.closeVoteNow(other.getId(), vote.getId()), ErrorCode.DEMO_ONLY);
+		demoService.closeVoteNow(demo.getId(), vote.getId());
+		assertError(() -> demoService.closeVoteNow(demo.getId(), vote.getId()), ErrorCode.VOTE_CLOSED);
 	}
 
 }
