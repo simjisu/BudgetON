@@ -1,14 +1,16 @@
 // ROM-03 임시 데이터. 로그인이 생기면 api/roomApi.ts에서 이 파일을 더는 쓰지 않는다.
-// 방 201은 모집 중(시작 전), 202는 진행 2일째(72시간 안·시연 버튼), 203은 진행 18일째(투표 진행 중).
+// 방 201은 모집 중(시작 전), 202는 진행 2일째(72시간 안·시연 버튼), 203은 진행 18일째(투표 진행 중),
+// 204는 판정 대기(CHL-005·시연 버튼), 205는 판정이 끝나 2번째 기간 1일째(판정 완료 팝업 CHL-006).
 // 공개방 검색 임시 데이터의 참여할 수 있는 방(6·7)은 참여 확인(CHL-105)으로 간다. 그 밖의 번호는 없는 방이다.
 import { ApiError } from '../api/client'
 import type { CategoryLimit, MyLimit } from '../types/limit'
 import type { MemberRate, RoomDetail, RoundInfo } from '../types/room'
 import { dayFromToday, searchMockPublicRooms } from './publicRooms'
+import { seenRecordIds } from './results'
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 400))
 
-/** 시작일이 오늘 + startIn일인 회차 */
+/** 시작일이 오늘 + startIn일인 회차. 종료일(30일째)이 지났으면 판정 대기다. */
 function round(roundId: number, roundNo: number, startIn: number): RoundInfo {
   const dayNo = startIn > 0 ? null : Math.min(1 - startIn, 30)
   return {
@@ -16,7 +18,7 @@ function round(roundId: number, roundNo: number, startIn: number): RoundInfo {
     roundNo,
     startDate: dayFromToday(startIn),
     endDate: dayFromToday(startIn + 29),
-    phase: startIn > 0 ? 'NOT_STARTED' : 'IN_PROGRESS',
+    phase: startIn > 0 ? 'NOT_STARTED' : startIn + 29 < 0 ? 'AWAITING_JUDGEMENT' : 'IN_PROGRESS',
     recruiting: dayNo === null || dayNo <= 15,
     dayNo,
     daysUntilStart: startIn > 0 ? startIn : null,
@@ -48,7 +50,7 @@ function myLimit(limitAmount: number, spentAmount: number, daysLeft: number | nu
     spentAmount,
     remainingAmount,
     burnRate: started ? Math.round((spentAmount / limitAmount) * 10000) / 100 : null,
-    todayRecommended: started ? Math.floor(remainingAmount / daysLeft / 100) * 100 : null,
+    todayRecommended: started && daysLeft > 0 ? Math.floor(remainingAmount / daysLeft / 100) * 100 : null,
     freeChange,
     categories: NO_CATEGORY,
   }
@@ -117,6 +119,35 @@ function rooms(): RoomDetail[] {
         eligibleCount: 4, yesCount: 2, noCount: 0, noResponseCount: 2, myChoice: null, canVote: true,
       },
       needsMyBallot: true, judgedPopup: null, demoAvailable: false,
+    },
+    {
+      roomId: 204, name: '배달 줄이기', roomType: 'INVITE', limitMethod: 'RATIO', fixedLimit: null,
+      incomeMin: null, incomeMax: null, capacity: 4, owner: true, tags: ['배달'],
+      rules: [{ ruleId: 31, content: '배달은 주 2회까지' }], lastRuleChange: null,
+      round: round(24, 1, -30),
+      members: [
+        member(71, '도윤', -32, 88.1, { me: true, owner: true }),
+        member(72, '가람', -32, 102.4),
+      ],
+      myLimit: myLimit(500_000, 440_500, 0, false),
+      openVote: null, needsMyBallot: false, judgedPopup: null, demoAvailable: true,
+    },
+    {
+      roomId: 205, name: '점심값 아끼기', roomType: 'PUBLIC', limitMethod: 'RATIO', fixedLimit: null,
+      incomeMin: 2_000_000, incomeMax: 4_000_000, capacity: 5, owner: false, tags: ['점심', '직장인'],
+      rules: [], lastRuleChange: null,
+      round: round(26, 2, 0),
+      members: [
+        member(81, '도윤', -40, 0, { me: true }),
+        member(82, '보람', -45, 3.5, { owner: true }),
+      ],
+      myLimit: myLimit(550_000, 0, 30, true),
+      openVote: null, needsMyBallot: false,
+      judgedPopup: seenRecordIds.has(91) ? null : {
+        recordId: 91, roundNo: 1, result: 'SUCCESS', burnRate: 87.4,
+        startDate: dayFromToday(-30), endDate: dayFromToday(-1),
+      },
+      demoAvailable: false,
     },
   ]
 }
