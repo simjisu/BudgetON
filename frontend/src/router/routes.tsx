@@ -4,6 +4,8 @@ import AppLayout from '../layouts/AppLayout'
 import LoginPage from '../pages/auth/LoginPage'
 import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
 import HomePage from '../pages/home/HomePage'
+import ProfileEditPage from '../pages/settings/ProfileEditPage'
+import SettingsPage from '../pages/settings/SettingsPage'
 import NotFoundRoute from './NotFoundRoute'
 import PlaceholderPage from './PlaceholderPage'
 import RouteError from './RouteError'
@@ -34,8 +36,8 @@ const routes: RouteObject[] = [
           todo('/records', 'HIS-001~003', '기록'), // 탭은 ?tab=ledger|challenge|report
           todo('/ai', 'AIA-001', 'AI 도우미'),
           todo('/notifications', 'NTF-001', '알림'),
-          todo('/settings', 'SET-001', '설정'),
-          todo('/settings/profile', 'SET-002', '프로필 수정'),
+          { path: '/settings', element: <SettingsPage /> },
+          { path: '/settings/profile', element: <ProfileEditPage /> },
           // 한지원
           todo('/challenges', 'CHL-001', '챌린지'),
           { path: '/public-rooms', element: <PublicRoomsPage /> },
