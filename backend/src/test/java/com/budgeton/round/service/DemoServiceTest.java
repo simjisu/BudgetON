@@ -40,7 +40,8 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
 // DEM-01·02. 로컬 DB가 켜져 있어야 한다. @Transactional이라 시험이 끝나면 저장한 내용을 되돌린다.
-@SpringBootTest(properties = "budgeton.demo-account-email=demo-round@test.invalid")
+// 시연 이메일은 DemoAccountGuardTest와 같은 값이다(같은 시험 환경을 같이 써서 로컬 DB 연결 수를 아낀다).
+@SpringBootTest(properties = "budgeton.demo-account-email=Demo-Guard@test.invalid")
 @Transactional
 @RecordApplicationEvents
 class DemoServiceTest {
@@ -84,7 +85,7 @@ class DemoServiceTest {
 	void setUp() {
 		now = OffsetDateTime.now(clock);
 		today = LocalDate.now(clock);
-		demo = userRepository.save(User.create("test-sub-demo-round", "demo-round@test.invalid",
+		demo = userRepository.save(User.create("test-sub-demo-round", "demo-guard@test.invalid",
 				"시연", null, "00000000311", now));
 		other = userRepository.save(User.create("test-sub-demo-round-other", "demo-round-other@test.invalid",
 				"다른", null, "00000000312", now));
