@@ -116,6 +116,12 @@ class RoundCalendarTest {
 		assertThat(calendar.isRecruiting(round(), day(16))).isFalse();
 	}
 
+	@Test
+	@DisplayName("참여 마감일은 15일째(시작일 + 14일)다")
+	void recruitUntil() {
+		assertThat(calendar.recruitUntil(round())).isEqualTo(LocalDate.of(2026, 12, 15));
+	}
+
 	// ---- freeChangeUntil
 
 	@Test

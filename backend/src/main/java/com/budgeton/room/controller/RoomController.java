@@ -3,12 +3,16 @@ package com.budgeton.room.controller;
 import com.budgeton.common.dto.ApiResultDto;
 import com.budgeton.common.security.CurrentUser;
 import com.budgeton.common.security.LoginUser;
+import com.budgeton.room.dto.InviteResponseDto;
 import com.budgeton.room.dto.RoomCreateRequestDto;
 import com.budgeton.room.dto.RoomIdResponseDto;
 import com.budgeton.room.service.RoomCreateService;
+import com.budgeton.room.service.RoomQueryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class RoomController {
 
 	private final RoomCreateService roomCreateService;
+	private final RoomQueryService roomQueryService;
 
-	public RoomController(RoomCreateService roomCreateService) {
+	public RoomController(RoomCreateService roomCreateService, RoomQueryService roomQueryService) {
 		this.roomCreateService = roomCreateService;
+		this.roomQueryService = roomQueryService;
 	}
 
 	/** ROM-01 방 만들기 → 201 */
@@ -30,6 +36,12 @@ public class RoomController {
 			@Valid @RequestBody RoomCreateRequestDto request) {
 		RoomIdResponseDto created = roomCreateService.create(user.userId(), request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResultDto.ok(created));
+	}
+
+	/** ROM-04 초대 코드·링크 */
+	@GetMapping("/{roomId}/invite")
+	public ApiResultDto<InviteResponseDto> invite(@LoginUser CurrentUser user, @PathVariable Long roomId) {
+		return ApiResultDto.ok(roomQueryService.invite(user.userId(), roomId));
 	}
 
 }

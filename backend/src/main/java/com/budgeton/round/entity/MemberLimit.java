@@ -104,4 +104,12 @@ public class MemberLimit extends BaseTimeEntity {
 		this.limitAmount = amount;
 	}
 
+	/**
+	 * 한도 올리기 투표가 통과했을 때(VOT-03·BT-02·DEM-03). 낮추기(lowerTo)처럼 방식·기준 수입·비율·카테고리 한도는 그대로다.
+	 * 올릴 수 있는지(지금 한도 초과)는 투표를 올릴 때 검사했다.
+	 */
+	public void raiseTo(long amount) {
+		this.limitAmount = amount;
+	}
+
 }

@@ -4,10 +4,13 @@ import com.budgeton.common.enums.JoinBlockReason;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
 import com.budgeton.common.exception.NotFoundReason;
+import com.budgeton.room.dto.JoinPreviewResponseDto;
 import com.budgeton.room.dto.JoinRequestDto;
 import com.budgeton.room.dto.RoomIdResponseDto;
+import com.budgeton.room.dto.RoomRuleDto;
 import com.budgeton.room.entity.Room;
 import com.budgeton.room.entity.RoomMember;
+import com.budgeton.room.entity.RoomTag;
 import com.budgeton.room.repository.RoomMemberRepository;
 import com.budgeton.room.repository.RoomRepository;
 import com.budgeton.round.calc.LimitCalculator;
@@ -21,11 +24,12 @@ import com.budgeton.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** JON-03 방 참여. 참여 미리 보기(JON-01·02)는 다음 작업에서 추가한다. */
+/** JON-01·02 참여 미리 보기 · JON-03 방 참여 */
 @Service
 public class RoomJoinService {
 
@@ -80,6 +84,52 @@ public class RoomJoinService {
 		memberLimitRepository.save(RoomCreateService.memberLimit(round, member, myLimit, limitAmount));
 
 		return new RoomIdResponseDto(room.getId());
+	}
+
+	/**
+	 * JON-01 초대 코드로 미리 보기. 코드는 대문자로 바꿔 찾는다. 어느 회차에도 없는 코드만 INVITE_CODE_NOT_FOUND이고,
+	 * 참여할 수 없는 경우(지난 회차 코드 포함)는 200 + joinable=false + blockReason이다.
+	 */
+	@Transactional(readOnly = true)
+	public JoinPreviewResponseDto previewByCode(Long userId, String inviteCode) {
+		String code = inviteCode.toUpperCase(Locale.ROOT);
+		Round codeRound = roundRepository.findByInviteCode(code)
+				.orElseThrow(() -> new BusinessException(ErrorCode.INVITE_CODE_NOT_FOUND));
+		Room room = codeRound.getRoom();
+		Round current = roundRepository.findCurrentByRoomId(room.getId()).orElseThrow();
+		return preview(userId, room, current, code, !current.getId().equals(codeRound.getId()));
+	}
+
+	/**
+	 * JON-02 공개방 미리 보기. 초대방이나 없는 방은 ROOM_NOT_FOUND(초대방을 ID로 알아내지 못하게).
+	 * 사라진 공개방은 200 + blockReason=DISSOLVED다.
+	 */
+	@Transactional(readOnly = true)
+	public JoinPreviewResponseDto previewByRoom(Long userId, Long roomId) {
+		Room room = roomRepository.findById(roomId).filter(Room::isPublic)
+				.orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND, NotFoundReason.ROOM, null));
+		Round current = roundRepository.findCurrentByRoomId(roomId).orElseThrow();
+		return preview(userId, room, current, null, false);
+	}
+
+	private JoinPreviewResponseDto preview(Long userId, Room room, Round round, String inviteCode,
+			boolean codeExpired) {
+		LocalDate today = LocalDate.now(clock);
+		long memberCount = roomMemberRepository.countActiveByRoomId(room.getId());
+		JoinBlockReason blockReason = joinBlock(room, round, memberCount,
+				roomMemberRepository.countActiveByUserId(userId),
+				roomMemberRepository.existsActive(room.getId(), userId), codeExpired);
+		String ownerName = roomMemberRepository.findLatestOwner(room.getId()).orElseThrow().getUser().displayName();
+		Integer daysUntilStart = today.isBefore(round.getStartDate())
+				? (int) ChronoUnit.DAYS.between(today, round.getStartDate()) : null;
+
+		return new JoinPreviewResponseDto(room.getId(), room.getName(), room.getRoomType(),
+				room.getTags().stream().map(RoomTag::getTag).toList(), inviteCode, ownerName,
+				round.getRoundNo(), round.getStartDate(), round.getEndDate(),
+				roundCalendar.phase(round, today), roundCalendar.isRecruiting(round, today),
+				roundCalendar.dayNo(round, today), daysUntilStart, (int) memberCount, room.getCapacity(),
+				room.getLimitMethod(), room.getFixedLimit(), room.getIncomeMin(), room.getIncomeMax(),
+				room.getRules().stream().map(RoomRuleDto::from).toList(), blockReason == null, blockReason);
 	}
 
 	/**

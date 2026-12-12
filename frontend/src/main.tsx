@@ -1,6 +1,7 @@
 import { Amplify } from 'aws-amplify'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { setupTokenStorage } from './api/authApi'
 import App from './App.tsx'
 import './styles/index.css'
 
@@ -10,6 +11,7 @@ const userPoolClientId = import.meta.env.VITE_COGNITO_CLIENT_ID
 
 if (userPoolId && userPoolClientId) {
   Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } })
+  setupTokenStorage()
 } else {
   console.warn('Cognito 설정값(VITE_COGNITO_*)이 없어 로그인 기능 없이 실행합니다.')
 }

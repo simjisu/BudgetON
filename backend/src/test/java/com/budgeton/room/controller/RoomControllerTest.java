@@ -1,10 +1,12 @@
 package com.budgeton.room.controller;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.budgeton.common.config.BudgetOnProperties;
 import com.budgeton.room.entity.LimitMethod;
 import com.budgeton.room.entity.Room;
 import com.budgeton.room.entity.RoomMember;
@@ -31,7 +33,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-// ROM-01·JON-03. 토큰 해석만 가짜로 두고 실제 보안 설정·검증·오류 처리를 거친다. 로컬 DB가 필요하고 저장한 내용은 되돌린다.
+// ROM-01·ROM-04·JON-03. 토큰 해석만 가짜로 두고 실제 보안 설정·검증·오류 처리를 거친다. 로컬 DB가 필요하고 저장한 내용은 되돌린다.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -57,16 +59,21 @@ class RoomControllerTest {
 	@Autowired
 	Clock clock;
 
+	@Autowired
+	BudgetOnProperties properties;
+
 	@MockitoBean
 	JwtDecoder jwtDecoder;
 
 	LocalDate today;
 
+	User me;
+
 	@BeforeEach
 	void setUp() {
 		when(jwtDecoder.decode("room-member")).thenReturn(Jwt.withTokenValue("room-member")
 				.header("alg", "RS256").subject("test-sub-room-api").build());
-		userRepository.save(User.create("test-sub-room-api", "room-api@test.invalid",
+		me = userRepository.save(User.create("test-sub-room-api", "room-api@test.invalid",
 				"나", null, "00000000070", OffsetDateTime.now(clock)));
 		today = LocalDate.now(clock);
 	}
@@ -140,6 +147,70 @@ class RoomControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"myLimit": %s}""".formatted(DIRECT_LIMIT)))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"))
+				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));
+	}
+
+	// ---- ROM-04 초대 코드·링크
+
+	/** 내가 참여한 방. 시작일이 startDate인 1회차를 만든다. */
+	Room joinedRoom(RoomType type, LocalDate startDate, String inviteCode) {
+		Room room = roomRepository.save(Room.create("초대 확인 방", type, LimitMethod.FIXED, 300000L,
+				null, null, (short) 4));
+		roomMemberRepository.save(RoomMember.join(room, me, true, OffsetDateTime.now(clock)));
+		roundRepository.save(Round.first(room, startDate, inviteCode));
+		return room;
+	}
+
+	@Test
+	void 모집_중인_초대방이면_초대_코드와_링크와_참여_마감일을_돌려준다() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.minusDays(14), "ZZ0002");
+
+		mockMvc.perform(get("/api/rooms/{roomId}/invite", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.inviteCode").value("ZZ0002"))
+				.andExpect(jsonPath("$.data.inviteUrl").value(properties.inviteBaseUrl() + "/join/ZZ0002"))
+				.andExpect(jsonPath("$.data.recruitUntil").value(today.toString()));
+	}
+
+	@Test
+	void 시작_전_초대방도_초대_코드를_볼_수_있다() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.plusDays(2), "ZZ0003");
+
+		mockMvc.perform(get("/api/rooms/{roomId}/invite", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.recruitUntil").value(today.plusDays(16).toString()));
+	}
+
+	@Test
+	void 열엿새째부터는_409_NOT_RECRUITING() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.minusDays(15), "ZZ0004");
+
+		mockMvc.perform(get("/api/rooms/{roomId}/invite", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("NOT_RECRUITING"));
+	}
+
+	@Test
+	void 공개방이면_409_NOT_RECRUITING() throws Exception {
+		Room room = joinedRoom(RoomType.PUBLIC, today, null);
+
+		mockMvc.perform(get("/api/rooms/{roomId}/invite", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("NOT_RECRUITING"));
+	}
+
+	@Test
+	void 참여하지_않은_방의_초대_코드는_404_ROOM_NOT_FOUND() throws Exception {
+		User owner = userRepository.save(User.create("test-sub-room-api-owner", "room-api-owner@test.invalid",
+				"방장", null, "00000000071", OffsetDateTime.now(clock)));
+		Room room = roomRepository.save(Room.create("남의 방", RoomType.INVITE, LimitMethod.FIXED, 300000L,
+				null, null, (short) 4));
+		roomMemberRepository.save(RoomMember.join(room, owner, true, OffsetDateTime.now(clock)));
+		roundRepository.save(Round.first(room, today, "ZZ0005"));
+
+		mockMvc.perform(get("/api/rooms/{roomId}/invite", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"))
 				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));

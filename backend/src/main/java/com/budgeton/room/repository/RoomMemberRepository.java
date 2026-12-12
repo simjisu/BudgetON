@@ -22,6 +22,13 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, Long> {
 	@Query("select m from RoomMember m where m.room.id = :roomId and m.user.id = :userId and m.leftAt is null")
 	Optional<RoomMember> findActive(@Param("roomId") Long roomId, @Param("userId") Long userId);
 
+	/**
+	 * 방장 한 명(회원 포함). 사라진 방은 참여 중인 사람이 없으므로 나간 사람 중 방장 표시가 남은 마지막 사람이다.
+	 */
+	@Query("select m from RoomMember m join fetch m.user where m.room.id = :roomId and m.owner = true"
+			+ " order by m.joinedAt desc, m.id desc limit 1")
+	Optional<RoomMember> findLatestOwner(@Param("roomId") Long roomId);
+
 	/** 참여 중인 방 수(참여 3개 제한). 나간 방은 세지 않는다. */
 	@Query("select count(m) from RoomMember m where m.user.id = :userId and m.leftAt is null")
 	long countActiveByUserId(@Param("userId") Long userId);

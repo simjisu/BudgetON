@@ -1,6 +1,7 @@
 package com.budgeton.user.controller;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -23,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-// USR-06·07. 토큰 해석만 가짜로 두고 실제 보안 설정·응답 형식을 거친다. 로컬 DB가 필요하고 저장한 내용은 되돌린다.
+// USR-03·06·07. 토큰 해석만 가짜로 두고 실제 보안 설정·응답 형식을 거친다. 로컬 DB가 필요하고 저장한 내용은 되돌린다.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -52,6 +53,69 @@ class UserSettingControllerTest {
 	ResultActions putJson(String url, String body) throws Exception {
 		return mockMvc.perform(put(url).header(HttpHeaders.AUTHORIZATION, "Bearer setting-api")
 				.contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	ResultActions patchProfile(String body) throws Exception {
+		return mockMvc.perform(patch("/api/users/me/profile").header(HttpHeaders.AUTHORIZATION, "Bearer setting-api")
+				.contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	@Test
+	void 프로필을_바꾸면_200과_바뀐_내_정보를_돌려준다() throws Exception {
+		patchProfile("{\"nickname\":\"\",\"name\":\"장환\",\"phone\":\"010-9999-3011\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true))
+				.andExpect(jsonPath("$.data.nickname").isEmpty())
+				.andExpect(jsonPath("$.data.name").value("장환"))
+				.andExpect(jsonPath("$.data.displayName").value("장환"))
+				.andExpect(jsonPath("$.data.phone").value("01099993011"))
+				.andExpect(jsonPath("$.data.email").value("setting-api@test.invalid"));
+	}
+
+	@Test
+	void 다른_회원의_전화번호면_409_PHONE_DUPLICATED() throws Exception {
+		userRepository.save(User.create("test-sub-setting-api-other", "setting-api-other@test.invalid",
+				"다른", null, "01099993012", OffsetDateTime.now(clock)));
+
+		patchProfile("{\"name\":\"장나\",\"phone\":\"01099993012\"}")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("PHONE_DUPLICATED"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("phone"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].message").value("이미 다른 계정에서 쓰는 전화번호예요"));
+	}
+
+	@Test
+	void 이름이_없으면_400_INVALID_INPUT과_name_칸_오류() throws Exception {
+		patchProfile("{\"phone\":\"01099993013\"}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("name"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].code").value("REQUIRED"));
+	}
+
+	@Test
+	void 이름이_20자를_넘으면_400_TOO_LONG() throws Exception {
+		patchProfile("{\"name\":\"" + "가".repeat(21) + "\",\"phone\":\"01099993013\"}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("name"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].code").value("TOO_LONG"));
+	}
+
+	@Test
+	void 닉네임이_12자를_넘으면_400_TOO_LONG() throws Exception {
+		patchProfile("{\"nickname\":\"" + "가".repeat(13) + "\",\"name\":\"장나\",\"phone\":\"01099993013\"}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("nickname"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].code").value("TOO_LONG"));
+	}
+
+	@Test
+	void 전화번호_형식이_틀리면_400_FORMAT() throws Exception {
+		patchProfile("{\"name\":\"장나\",\"phone\":\"010-12\"}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("phone"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].code").value("FORMAT"));
 	}
 
 	@Test
