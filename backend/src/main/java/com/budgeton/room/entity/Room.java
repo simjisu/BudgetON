@@ -28,7 +28,7 @@ public class Room extends BaseCreatedEntity {
 
 	private static final int MAX_TAGS = 5;
 	private static final int MAX_TAG_LENGTH = 10;
-	private static final int MAX_RULES = 5;
+	public static final int MAX_RULES = 5;
 	/** 참여 수입 범위의 맨 끝. 상한이 이 값이면 '500만+'라서 위쪽 제한이 없다. */
 	private static final long INCOME_TOP = 5_000_000;
 

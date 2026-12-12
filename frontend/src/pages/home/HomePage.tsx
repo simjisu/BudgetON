@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { expenseKeys, getExpenseCalendar, getExpenses, getMonthlySummary } from '../../api/expenseApi'
 import { getHome, homeQueryKey } from '../../api/homeApi'
+import { useMe } from '../../api/userApi'
 import type { Expense } from '../../types/expense'
 import ErrorPage from '../status/ErrorPage'
 import ExpenseCalendarCard from './ExpenseCalendarCard'
@@ -11,9 +12,6 @@ import { addMonths, DOW, parseYmd, todayYmd } from './format'
 import MonthlySummaryCard from './MonthlySummaryCard'
 import RoomCards from './RoomCards'
 import { SKELETON } from './styles'
-
-// 임시 이름. 지수님의 공통 내 정보 조회(useMe)가 생기면 그 응답의 name(nickname 아님)으로 바꾼다.
-const TEMP_NAME = '환희'
 
 /** 열려 있는 가계부 팝업: HOM-101 작성 · HOM-102 수정 · HOM-103 삭제 확인 */
 type ExpensePopup = { kind: 'write' } | { kind: 'edit'; expense: Expense } | { kind: 'delete'; expense: Expense } | null
@@ -27,6 +25,8 @@ export default function HomePage() {
   const [selectedDate, setSelectedDate] = useState(today)
   const [popup, setPopup] = useState<ExpensePopup>(null)
 
+  // 인사말은 닉네임이 아니라 이름(name)
+  const me = useMe()
   // 달·날짜를 바꿔 다시 불러오는 동안에는 원래 내용을 그대로 둔다(keepPreviousData)
   const home = useQuery({ queryKey: homeQueryKey, queryFn: getHome })
   const summary = useQuery({
@@ -46,7 +46,7 @@ export default function HomePage() {
     placeholderData: keepPreviousData,
   })
 
-  const failed = [home, summary, calendar, dayPage].filter((q) => q.isError)
+  const failed = [me, home, summary, calendar, dayPage].filter((q) => q.isError)
   if (failed.length > 0) {
     return <ErrorPage onRetry={() => failed.forEach((q) => void q.refetch())} />
   }
@@ -62,9 +62,14 @@ export default function HomePage() {
     <>
       <div className="flex flex-wrap items-end gap-2.5">
         <div>
-          <h1 className="m-0 text-[28px] leading-[1.25] font-bold tracking-[-0.5px] text-balance">
-            {TEMP_NAME} 님, 오늘도 알뜰하게 시작해요
-          </h1>
+          {/* 내 정보를 불러오는 중이거나 없으면(null) 제목 줄 전체를 회색 빈 상자로 둔다 */}
+          {me.data ? (
+            <h1 className="m-0 text-[28px] leading-[1.25] font-bold tracking-[-0.5px] text-balance">
+              {me.data.name} 님, 오늘도 알뜰하게 시작해요
+            </h1>
+          ) : (
+            <div className={`${SKELETON} h-[35px] w-[420px]`} />
+          )}
           {home.data ? (
             <div className="mt-1 text-[15px] text-muted">
               참여 중인 챌린지 {home.data.joinedCount}/{home.data.maxRooms} · {today.replace(/-/g, '.')} (

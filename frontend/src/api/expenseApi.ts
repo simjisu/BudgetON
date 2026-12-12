@@ -16,8 +16,8 @@ import type {
 } from '../types/expense'
 import { api } from './client'
 
-// 로그인이 붙으면 false로 바꾼다. 서버 연결을 확인하면 이 줄과 mocks/expenses.ts를 지운다.
-const USE_MOCK = true
+// 서버 연결을 확인하면 이 줄과 mocks/expenses.ts를 지운다.
+const USE_MOCK = false
 
 /** 가계부를 저장·수정·삭제한 뒤 expenseKeys.all로 한꺼번에 새로 고칠 수 있게 모두 'expenses'로 시작한다 */
 export const expenseKeys = {
