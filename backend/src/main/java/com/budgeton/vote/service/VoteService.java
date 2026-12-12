@@ -3,6 +3,7 @@ package com.budgeton.vote.service;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
 import com.budgeton.common.security.RoomAccessGuard;
+import com.budgeton.notification.service.NotificationMessageFactory;
 import com.budgeton.room.entity.LimitMethod;
 import com.budgeton.room.entity.Room;
 import com.budgeton.room.entity.RoomMember;
@@ -25,13 +26,14 @@ import com.budgeton.vote.repository.VoteRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * VOT-02 투표 올리기 · VOT-03 투표하기.
- * VOTE 알림(새 투표·결과)은 NotificationMessageFactory(EV-03)가 들어오면 더한다.
+ * VOTE 알림: 새 투표는 제안자를 뺀 참여자에게, 결론(통과·폐기·응답 부족 무효)은 지금 참여자 전원에게(커밋 뒤 저장).
  */
 @Service
 public class VoteService {
@@ -46,13 +48,15 @@ public class VoteService {
 	private final VoteRepository voteRepository;
 	private final RoundCalendar roundCalendar;
 	private final VoteTally voteTally;
+	private final NotificationMessageFactory notificationMessageFactory;
 	private final ApplicationEventPublisher eventPublisher;
 	private final Clock clock;
 
 	public VoteService(RoomAccessGuard roomAccessGuard, RoomMemberRepository roomMemberRepository,
 			RoundRepository roundRepository, MemberLimitRepository memberLimitRepository,
 			VoteRepository voteRepository, RoundCalendar roundCalendar, VoteTally voteTally,
-			ApplicationEventPublisher eventPublisher, Clock clock) {
+			NotificationMessageFactory notificationMessageFactory, ApplicationEventPublisher eventPublisher,
+			Clock clock) {
 		this.roomAccessGuard = roomAccessGuard;
 		this.roomMemberRepository = roomMemberRepository;
 		this.roundRepository = roundRepository;
@@ -60,6 +64,7 @@ public class VoteService {
 		this.voteRepository = voteRepository;
 		this.roundCalendar = roundCalendar;
 		this.voteTally = voteTally;
+		this.notificationMessageFactory = notificationMessageFactory;
 		this.eventPublisher = eventPublisher;
 		this.clock = clock;
 	}
@@ -131,8 +136,19 @@ public class VoteService {
 		};
 		vote.addBallot(member.getUser(), BallotChoice.YES, now);
 		voteRepository.save(vote);
-		closeIfAllResponded(vote, now);
-		return VoteResponseDto.of(vote, userId, true);
+		boolean closed = closeIfAllResponded(vote, now);
+		VoteResponseDto response = VoteResponseDto.of(vote, userId, true);
+
+		List<Long> voters = activeUserIds(roomId).stream().filter(id -> !id.equals(userId)).toList();
+		if (!voters.isEmpty()) {
+			eventPublisher.publishEvent(notificationMessageFactory.voteRequested(voters, roomId, round.getId(),
+					vote.getId(), room.getName(), response.displayTitle(), response.proposerName(), vote.getReason(),
+					vote.getVoteType(), (int) Vote.VOTING_PERIOD.toHours()));
+		}
+		if (closed) {
+			publishResult(vote, response, roomId);
+		}
+		return response;
 	}
 
 	/**
@@ -165,8 +181,12 @@ public class VoteService {
 
 		OffsetDateTime now = OffsetDateTime.now(clock);
 		vote.addBallot(member.getUser(), request.choice(), now);
-		closeIfAllResponded(vote, now);
-		return VoteResponseDto.of(vote, userId, true);
+		boolean closed = closeIfAllResponded(vote, now);
+		VoteResponseDto response = VoteResponseDto.of(vote, userId, true);
+		if (closed) {
+			publishResult(vote, response, roomId);
+		}
+		return response;
 	}
 
 	/** 투표권자: 지금 참여 중이고 투표를 올린 시각 전에(같은 시각 포함) 참여했다. */
@@ -174,16 +194,30 @@ public class VoteService {
 		return member.isActive() && !member.getJoinedAt().isAfter(vote.getCreatedAt());
 	}
 
-	/** 전원이 응답했으면 마감하고, 통과면 한도·규칙을 반영한다. */
-	private void closeIfAllResponded(Vote vote, OffsetDateTime now) {
+	/** 전원이 응답했으면 마감하고, 통과면 한도·규칙을 반영한다. 마감했으면 true */
+	private boolean closeIfAllResponded(Vote vote, OffsetDateTime now) {
 		VoteStatus status = voteTally.decideOnAllResponded(vote, vote.getBallots());
 		if (status == VoteStatus.OPEN) {
-			return;
+			return false;
 		}
 		vote.close(status, now);
 		if (status == VoteStatus.PASSED) {
 			apply(vote);
 		}
+		return true;
+	}
+
+	/** 투표 결론 알림(통과·폐기·응답 부족 무효)을 지금 참여자 전원에게 */
+	private void publishResult(Vote vote, VoteResponseDto response, Long roomId) {
+		eventPublisher.publishEvent(notificationMessageFactory.voteResult(activeUserIds(roomId), roomId,
+				vote.getRound().getId(), vote.getId(), vote.getRound().getRoom().getName(), response.displayTitle(),
+				vote.getStatus(), response.yesCount(), response.noCount(), response.noResponseCount()));
+	}
+
+	private List<Long> activeUserIds(Long roomId) {
+		return roomMemberRepository.findActiveByRoomId(roomId).stream()
+				.map(member -> member.getUser().getId())
+				.toList();
 	}
 
 	/** 통과한 투표 반영. 한도 올리기는 제안자의 이번 회차 한도를 올린다(제안자가 나가면 투표가 무효가 되므로 참여 중이다). */
