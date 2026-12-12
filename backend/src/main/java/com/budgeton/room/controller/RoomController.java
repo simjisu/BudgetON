@@ -4,9 +4,11 @@ import com.budgeton.common.dto.ApiResultDto;
 import com.budgeton.common.security.CurrentUser;
 import com.budgeton.common.security.LoginUser;
 import com.budgeton.room.dto.InviteResponseDto;
+import com.budgeton.room.dto.OwnerTransferRequestDto;
 import com.budgeton.room.dto.RoomCreateRequestDto;
 import com.budgeton.room.dto.RoomIdResponseDto;
 import com.budgeton.room.service.RoomCreateService;
+import com.budgeton.room.service.RoomLeaveService;
 import com.budgeton.room.service.RoomQueryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -14,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,10 +27,13 @@ public class RoomController {
 
 	private final RoomCreateService roomCreateService;
 	private final RoomQueryService roomQueryService;
+	private final RoomLeaveService roomLeaveService;
 
-	public RoomController(RoomCreateService roomCreateService, RoomQueryService roomQueryService) {
+	public RoomController(RoomCreateService roomCreateService, RoomQueryService roomQueryService,
+			RoomLeaveService roomLeaveService) {
 		this.roomCreateService = roomCreateService;
 		this.roomQueryService = roomQueryService;
+		this.roomLeaveService = roomLeaveService;
 	}
 
 	/** ROM-01 방 만들기 → 201 */
@@ -42,6 +48,14 @@ public class RoomController {
 	@GetMapping("/{roomId}/invite")
 	public ApiResultDto<InviteResponseDto> invite(@LoginUser CurrentUser user, @PathVariable Long roomId) {
 		return ApiResultDto.ok(roomQueryService.invite(user.userId(), roomId));
+	}
+
+	/** ROM-05 방장 양도 → 204 */
+	@PutMapping("/{roomId}/owner")
+	public ResponseEntity<Void> transferOwner(@LoginUser CurrentUser user, @PathVariable Long roomId,
+			@Valid @RequestBody OwnerTransferRequestDto request) {
+		roomLeaveService.transferOwner(user.userId(), roomId, request);
+		return ResponseEntity.noContent().build();
 	}
 
 }
