@@ -3,9 +3,12 @@ package com.budgeton.room.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.budgeton.common.enums.JoinBlockReason;
+import com.budgeton.common.enums.RoundPhase;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
 import com.budgeton.common.exception.NotFoundReason;
+import com.budgeton.room.dto.JoinPreviewResponseDto;
 import com.budgeton.room.dto.JoinRequestDto;
 import com.budgeton.room.entity.LeaveType;
 import com.budgeton.room.entity.LimitMethod;
@@ -26,6 +29,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Locale;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -273,6 +277,165 @@ class RoomJoinServiceTest {
 		round.getRoom().dissolve(now);
 
 		assertError(() -> join(round), ErrorCode.ALREADY_MEMBER);
+	}
+
+	// ---- JON-01·02 참여 미리 보기
+
+	JoinPreviewResponseDto previewByCode(String code) {
+		entityManager.flush();
+		entityManager.clear();
+		return roomJoinService.previewByCode(me.getId(), code);
+	}
+
+	JoinPreviewResponseDto previewByRoom(Round round) {
+		entityManager.flush();
+		entityManager.clear();
+		return roomJoinService.previewByRoom(me.getId(), round.getRoom().getId());
+	}
+
+	void assertBlocked(JoinPreviewResponseDto preview, JoinBlockReason reason) {
+		assertThat(preview.joinable()).isFalse();
+		assertThat(preview.blockReason()).isEqualTo(reason);
+	}
+
+	@Test
+	void 초대_코드로_미리_보면_방_정보와_방장_이름을_준다() {
+		Round round = inviteRoom(today.plusDays(3), 4);
+		round.getRoom().replaceTags(List.of("식비", "자취"));
+		round.getRoom().addRule("배달은 주 1회");
+
+		JoinPreviewResponseDto preview = previewByCode(round.getInviteCode().toLowerCase(Locale.ROOT));
+
+		assertThat(preview.roomId()).isEqualTo(round.getRoom().getId());
+		assertThat(preview.name()).isEqualTo("초대 방");
+		assertThat(preview.roomType()).isEqualTo(RoomType.INVITE);
+		assertThat(preview.tags()).containsExactly("식비", "자취");
+		assertThat(preview.inviteCode()).isEqualTo(round.getInviteCode());
+		assertThat(preview.ownerName()).isEqualTo("방장");
+		assertThat(preview.roundNo()).isEqualTo(1);
+		assertThat(preview.startDate()).isEqualTo(today.plusDays(3));
+		assertThat(preview.endDate()).isEqualTo(today.plusDays(32));
+		assertThat(preview.phase()).isEqualTo(RoundPhase.NOT_STARTED);
+		assertThat(preview.recruiting()).isTrue();
+		assertThat(preview.dayNo()).isNull();
+		assertThat(preview.daysUntilStart()).isEqualTo(3);
+		assertThat(preview.memberCount()).isEqualTo(1);
+		assertThat(preview.capacity()).isEqualTo(4);
+		assertThat(preview.limitMethod()).isEqualTo(LimitMethod.RATIO);
+		assertThat(preview.rules()).singleElement()
+				.satisfies(rule -> assertThat(rule.content()).isEqualTo("배달은 주 1회"));
+		assertThat(preview.rules().get(0).ruleId()).isNotNull();
+		assertThat(preview.joinable()).isTrue();
+		assertThat(preview.blockReason()).isNull();
+	}
+
+	@Test
+	void 시작한_방은_dayNo를_주고_D_n은_비운다() {
+		Round round = inviteRoom(today.minusDays(4), 4);
+
+		JoinPreviewResponseDto preview = previewByCode(round.getInviteCode());
+
+		assertThat(preview.phase()).isEqualTo(RoundPhase.IN_PROGRESS);
+		assertThat(preview.dayNo()).isEqualTo(5);
+		assertThat(preview.daysUntilStart()).isNull();
+	}
+
+	@Test
+	void 어느_회차에도_없는_코드면_INVITE_CODE_NOT_FOUND() {
+		inviteRoom(today, 4);
+
+		assertError(() -> previewByCode(newCode()), ErrorCode.INVITE_CODE_NOT_FOUND);
+	}
+
+	@Test
+	void 미리_보기_이미_참여_중이면_ALREADY_MEMBER() {
+		Round round = inviteRoom(today, 4);
+		join(round);
+
+		assertBlocked(previewByCode(round.getInviteCode()), JoinBlockReason.ALREADY_MEMBER);
+	}
+
+	@Test
+	void 미리_보기_지난_회차_코드면_CODE_EXPIRED이고_방은_최근_회차_기준이다() {
+		Round first = inviteRoom(today.minusDays(30), 4);
+		first.startJudging();
+		first.judged(false, (short) 1, (short) 0, now);
+		roundRepository.save(Round.next(first, newCode()));
+
+		JoinPreviewResponseDto preview = previewByCode(first.getInviteCode());
+
+		assertBlocked(preview, JoinBlockReason.CODE_EXPIRED);
+		assertThat(preview.roundNo()).isEqualTo(2);
+		assertThat(preview.inviteCode()).isEqualTo(first.getInviteCode());
+	}
+
+	@Test
+	void 미리_보기_판정_대기면_JUDGING() {
+		Round round = inviteRoom(today.minusDays(30), 4);
+
+		assertBlocked(previewByCode(round.getInviteCode()), JoinBlockReason.JUDGING);
+	}
+
+	@Test
+	void 미리_보기_16일째부터는_PERIOD_OVER() {
+		Round round = inviteRoom(today.minusDays(15), 4);
+
+		assertBlocked(previewByCode(round.getInviteCode()), JoinBlockReason.PERIOD_OVER);
+	}
+
+	@Test
+	void 미리_보기_정원이_차면_FULL() {
+		Round round = inviteRoom(today, 2);
+		User another = userRepository.save(User.create("test-sub-join-another", "join-another@test.invalid",
+				"다른", null, "00000000063", now));
+		join(another, round, round.getInviteCode(), DIRECT);
+
+		assertBlocked(previewByCode(round.getInviteCode()), JoinBlockReason.FULL);
+	}
+
+	@Test
+	void 미리_보기_이미_3개_방에_참여_중이면_MAX_ROOMS() {
+		for (int i = 0; i < 3; i++) {
+			join(inviteRoom(today, 4));
+		}
+		Round round = inviteRoom(today, 4);
+
+		assertBlocked(previewByCode(round.getInviteCode()), JoinBlockReason.MAX_ROOMS);
+	}
+
+	@Test
+	void 공개방을_미리_보면_초대_코드_없이_같은_정보를_준다() {
+		Round round = publicRoom();
+
+		JoinPreviewResponseDto preview = previewByRoom(round);
+
+		assertThat(preview.roomType()).isEqualTo(RoomType.PUBLIC);
+		assertThat(preview.inviteCode()).isNull();
+		assertThat(preview.incomeMin()).isEqualTo(1_000_000L);
+		assertThat(preview.incomeMax()).isEqualTo(3_000_000L);
+		assertThat(preview.joinable()).isTrue();
+	}
+
+	@Test
+	void 초대방이나_없는_방을_ID로_미리_보면_ROOM_NOT_FOUND() {
+		Round invite = inviteRoom(today, 4);
+
+		assertError(() -> previewByRoom(invite), ErrorCode.ROOM_NOT_FOUND);
+		assertError(() -> roomJoinService.previewByRoom(me.getId(), -1L), ErrorCode.ROOM_NOT_FOUND);
+	}
+
+	@Test
+	void 사라진_공개방은_DISSOLVED이고_방장_이름은_마지막_방장이다() {
+		Round round = publicRoom();
+		roomMemberRepository.findActiveByRoomId(round.getRoom().getId())
+				.forEach(member -> member.leave(LeaveType.DISSOLVED, now));
+		round.getRoom().dissolve(now);
+
+		JoinPreviewResponseDto preview = previewByRoom(round);
+
+		assertBlocked(preview, JoinBlockReason.DISSOLVED);
+		assertThat(preview.ownerName()).isEqualTo("방장");
+		assertThat(preview.memberCount()).isZero();
 	}
 
 	// ---- 내 한도
