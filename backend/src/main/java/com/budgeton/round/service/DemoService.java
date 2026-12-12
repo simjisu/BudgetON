@@ -7,8 +7,7 @@ import com.budgeton.round.calc.RoundCalendar;
 import com.budgeton.round.entity.JudgeStatus;
 import com.budgeton.round.entity.Round;
 import com.budgeton.round.repository.RoundRepository;
-import com.budgeton.vote.entity.VoteStatus;
-import com.budgeton.vote.repository.VoteRepository;
+import com.budgeton.vote.service.VoteService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -17,24 +16,24 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 시연 버튼(DEM-01 이 기간 종료하기 · DEM-02 판정 완료하기). 시연용 계정이고 그 방에 참여 중일 때만 된다.
- * VOTE(무효) 알림은 NotificationMessageFactory(EV-03)가 들어오면 더한다.
+ * 판정 알림(RESULT·LIMIT_RENEW)은 DEM-02가 부르는 JudgementService.judge가 보낸다.
  */
 @Service
 public class DemoService {
 
 	private final DemoAccountGuard demoAccountGuard;
 	private final RoundRepository roundRepository;
-	private final VoteRepository voteRepository;
+	private final VoteService voteService;
 	private final JudgementService judgementService;
 	private final RoundCalendar roundCalendar;
 	private final Clock clock;
 
 	public DemoService(DemoAccountGuard demoAccountGuard, RoundRepository roundRepository,
-			VoteRepository voteRepository, JudgementService judgementService, RoundCalendar roundCalendar,
+			VoteService voteService, JudgementService judgementService, RoundCalendar roundCalendar,
 			Clock clock) {
 		this.demoAccountGuard = demoAccountGuard;
 		this.roundRepository = roundRepository;
-		this.voteRepository = voteRepository;
+		this.voteService = voteService;
 		this.judgementService = judgementService;
 		this.roundCalendar = roundCalendar;
 		this.clock = clock;
@@ -42,7 +41,7 @@ public class DemoService {
 
 	/**
 	 * DEM-01. 순서: 시연 계정·참여 확인 → 회차 FOR UPDATE → 판정 대기면 ROUND_JUDGING → 시작 전·판정 끝이면 INVALID_INPUT
-	 * → 종료일 = 어제(시작일 = 어제 − 29일) → JUDGING → 진행 중 투표는 회차 종료로 무효(AT-20). 판정은 DEM-02가 한다.
+	 * → 종료일 = 어제(시작일 = 어제 − 29일) → JUDGING → 진행 중 투표는 회차 종료로 무효(AT-20, VOTE 알림). 판정은 DEM-02가 한다.
 	 */
 	@Transactional
 	public void endRound(Long userId, Long roundId) {
@@ -57,8 +56,7 @@ public class DemoService {
 
 		round.moveEndToYesterday(today);
 		round.startJudging();
-		OffsetDateTime now = OffsetDateTime.now(clock);
-		voteRepository.findOpenByRoundId(roundId).ifPresent(vote -> vote.close(VoteStatus.INVALID_ROUND_END, now));
+		voteService.invalidateByRoundEnd(round, OffsetDateTime.now(clock));
 	}
 
 	/**

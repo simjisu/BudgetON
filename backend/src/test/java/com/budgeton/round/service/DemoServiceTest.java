@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.budgeton.common.enums.Category;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
+import com.budgeton.notification.event.NotificationEvent;
 import com.budgeton.room.entity.LimitMethod;
 import com.budgeton.room.entity.Room;
 import com.budgeton.room.entity.RoomMember;
@@ -33,11 +34,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
 // DEM-01·02. 로컬 DB가 켜져 있어야 한다. @Transactional이라 시험이 끝나면 저장한 내용을 되돌린다.
 @SpringBootTest(properties = "budgeton.demo-account-email=demo-round@test.invalid")
 @Transactional
+@RecordApplicationEvents
 class DemoServiceTest {
 
 	@Autowired
@@ -63,6 +67,9 @@ class DemoServiceTest {
 
 	@Autowired
 	EntityManager entityManager;
+
+	@Autowired
+	ApplicationEvents events;
 
 	@Autowired
 	Clock clock;
@@ -126,6 +133,11 @@ class DemoServiceTest {
 		Vote closed = voteRepository.findById(vote.getId()).orElseThrow();
 		assertThat(closed.getStatus()).isEqualTo(VoteStatus.INVALID_ROUND_END);
 		assertThat(closed.getClosedAt()).isNotNull();
+		assertThat(events.stream(NotificationEvent.class)).singleElement().satisfies(event -> {
+			assertThat(event.title()).isEqualTo("투표 결과");
+			assertThat(event.body()).isEqualTo("시연 방 · 회차가 끝나 투표가 무효가 됐어요");
+			assertThat(event.userIds()).containsExactlyInAnyOrder(demo.getId(), other.getId());
+		});
 	}
 
 	@Test
@@ -174,6 +186,8 @@ class DemoServiceTest {
 		assertThat(next.getRoundNo()).isEqualTo(2);
 		assertThat(next.getStartDate()).isEqualTo(today);
 		assertThat(memberLimitRepository.findByRoundId(next.getId())).hasSize(2);
+		assertThat(events.stream(NotificationEvent.class).map(NotificationEvent::title))
+				.containsExactlyInAnyOrder("챌린지 결과", "챌린지 결과", "다음 기간 한도 확인", "다음 기간 한도 확인");
 	}
 
 	@Test

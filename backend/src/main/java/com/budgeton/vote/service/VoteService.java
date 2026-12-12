@@ -189,6 +189,20 @@ public class VoteService {
 		return response;
 	}
 
+	/**
+	 * 회차가 끝날 때(BT-01 판정, DEM-01 이 기간 종료하기) 진행 중 투표를 무효(회차 종료)로 끝내고 지금 참여자에게 알린다.
+	 * 회차를 잠근 쪽의 트랜잭션 안에서 부른다.
+	 */
+	public void invalidateByRoundEnd(Round round, OffsetDateTime now) {
+		voteRepository.findOpenByRoundId(round.getId()).ifPresent(vote -> {
+			vote.close(VoteStatus.INVALID_ROUND_END, now);
+			Room room = round.getRoom();
+			String displayTitle = VoteResponseDto.of(vote, null, false).displayTitle();
+			eventPublisher.publishEvent(notificationMessageFactory.voteInvalidRoundEnd(activeUserIds(room.getId()),
+					room.getId(), round.getId(), vote.getId(), room.getName(), displayTitle, round.getRoundNo()));
+		});
+	}
+
 	/** 투표권자: 지금 참여 중이고 투표를 올린 시각 전에(같은 시각 포함) 참여했다. */
 	static boolean isEligible(RoomMember member, Vote vote) {
 		return member.isActive() && !member.getJoinedAt().isAfter(vote.getCreatedAt());
