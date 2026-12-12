@@ -59,4 +59,15 @@ class MemberLimitTest {
 		assertError(() -> limit().lowerTo(299_999L), ErrorCode.LIMIT_BELOW_CATEGORY_SUM);
 	}
 
+	@Test
+	void 올리기는_한도_금액만_바꾸고_방식과_카테고리_한도는_그대로다() {
+		MemberLimit limit = limit();
+
+		limit.raiseTo(700_000L);
+
+		assertThat(limit.getLimitAmount()).isEqualTo(700_000L);
+		assertThat(limit.getLimitMode()).isEqualTo(LimitMode.DIRECT);
+		assertThat(limit.getCategoryLimits()).hasSize(2);
+	}
+
 }
