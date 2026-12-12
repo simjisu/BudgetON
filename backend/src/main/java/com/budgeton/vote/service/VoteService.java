@@ -190,7 +190,7 @@ public class VoteService {
 	}
 
 	/** 투표권자: 지금 참여 중이고 투표를 올린 시각 전에(같은 시각 포함) 참여했다. */
-	static boolean isEligible(RoomMember member, Vote vote) {
+	public static boolean isEligible(RoomMember member, Vote vote) {
 		return member.isActive() && !member.getJoinedAt().isAfter(vote.getCreatedAt());
 	}
 
