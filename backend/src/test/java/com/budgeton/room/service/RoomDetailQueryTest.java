@@ -44,7 +44,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 // ROM-03 방 화면. 로컬 DB가 켜져 있어야 한다. @Transactional이라 시험이 끝나면 저장한 내용을 되돌린다.
-@SpringBootTest(properties = "budgeton.demo-account-email=room-detail-me@test.invalid")
+// 시연 이메일은 DemoAccountGuardTest와 같은 값이다(같은 시험 환경을 같이 써서 로컬 DB 연결 수를 아낀다).
+@SpringBootTest(properties = "budgeton.demo-account-email=Demo-Guard@test.invalid")
 @Transactional
 class RoomDetailQueryTest {
 
@@ -90,7 +91,7 @@ class RoomDetailQueryTest {
 	void setUp() {
 		now = OffsetDateTime.now(clock);
 		today = LocalDate.now(clock);
-		me = userRepository.save(User.create("test-sub-room-detail-me", "room-detail-me@test.invalid",
+		me = userRepository.save(User.create("test-sub-room-detail-me", "demo-guard@test.invalid",
 				"나", null, "00000000501", now));
 		other = userRepository.save(User.create("test-sub-room-detail-other", "room-detail-other@test.invalid",
 				"다른", null, "00000000502", now));
