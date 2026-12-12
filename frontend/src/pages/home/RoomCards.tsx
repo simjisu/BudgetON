@@ -1,12 +1,13 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { HomeResponse, RoomCard } from '../../types/home'
+import RoomEntryFlow, { type EntryStart } from '../challenge/entry/RoomEntryFlow'
 import { md, pctText, won } from './format'
 import { BTN, CARD, GHOST, PRIMARY, TAG, TAG_ACCENT, TAG_OK, TAG_WARN } from './styles'
 
-// 방 만들기·초대 코드·챌린지 추가 팝업은 지원님 feature/room-modals가 합쳐지면 아래처럼 연결한다.
-//   import RoomEntryFlow, { type EntryStart } from '../challenge/entry/RoomEntryFlow'
+// 챌린지 추가(CHL-101) 팝업은 지원님 RoomEntryFlow에 { kind: 'add' }가 생기면 아래처럼 연결한다.
 //   const [entry, setEntry] = useState<EntryStart | null>(null)
-//   방 만들기: setEntry({ kind: 'create' }) / 초대 코드: setEntry({ kind: 'code' }) / 챌린지 추가(CHL-101): { kind: 'add' }
+//   챌린지 추가: setEntry({ kind: 'add' })
 //   {entry && <RoomEntryFlow start={entry} onClose={() => setEntry(null)} />}
 
 /** HOM-001 참여 중인 방 카드 줄 · 방이 없으면 HOM-002 빈 홈 안내 */
@@ -155,6 +156,8 @@ function AddCard({ joined, max }: { joined: number; max: number }) {
 /** HOM-002 참여 중인 방이 없을 때 */
 function EmptyRooms() {
   const navigate = useNavigate()
+  // 방 만들기(CHL-102)·초대 코드 입력(CHL-104) 팝업
+  const [entry, setEntry] = useState<EntryStart | null>(null)
   return (
     <div className={`${CARD} flex flex-wrap items-center gap-2.5 p-6`}>
       <div className="min-w-0 flex-1">
@@ -163,17 +166,16 @@ function EmptyRooms() {
           친구와 방을 만들거나 공개방에 들어가 30일 절약 챌린지를 시작해 보세요.
         </div>
       </div>
-      {/* CHL-102 방 만들기: setEntry({ kind: 'create' })로 연결한다(위 주석). */}
-      <button type="button" className={`${BTN} ${PRIMARY}`}>
+      <button type="button" className={`${BTN} ${PRIMARY}`} onClick={() => setEntry({ kind: 'create' })}>
         + 방 만들기
       </button>
       <button type="button" className={`${BTN} ${GHOST}`} onClick={() => navigate('/public-rooms')}>
         공개방 둘러보기
       </button>
-      {/* CHL-104 초대 코드 입력: setEntry({ kind: 'code' })로 연결한다(위 주석). */}
-      <button type="button" className={`${BTN} ${GHOST}`}>
+      <button type="button" className={`${BTN} ${GHOST}`} onClick={() => setEntry({ kind: 'code' })}>
         초대 코드로 참여
       </button>
+      {entry && <RoomEntryFlow start={entry} onClose={() => setEntry(null)} />}
     </div>
   )
 }

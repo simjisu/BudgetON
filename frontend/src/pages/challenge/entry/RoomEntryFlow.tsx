@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { getHome, homeQueryKey } from '../../../api/homeApi'
 import { createRoom, joinRoom, previewByRoom } from '../../../api/roomApi'
 import { useToast } from '../../../components/toast/toastContext'
 import type { JoinPreview } from '../../../types/room'
 import { INCOME_TOP } from '../public/searchQuery'
+import ChallengeAddModal from './ChallengeAddModal'
 import CreateRoomModal from './CreateRoomModal'
 import { newDraft } from './roomDraft'
 import type { RoomDraft } from './roomDraft'
@@ -12,14 +14,17 @@ import { RETRY } from './entryText'
 import InviteCodeModal from './InviteCodeModal'
 import JoinConfirmModal from './JoinConfirmModal'
 import MyLimitModal from './MyLimitModal'
+import RoomLimitModal from './RoomLimitModal'
 
-/** 어디서 시작하는지: 방 만들기(CHL-102), 초대 코드(CHL-104), 공개방 참여하기(JON-02 → CHL-105) */
+/** 어디서 시작하는지: 챌린지 추가(CHL-101), 방 만들기(CHL-102), 초대 코드(CHL-104), 공개방 참여하기(JON-02 → CHL-105) */
 export type EntryStart =
+  | { kind: 'add' }
   | { kind: 'create'; draft?: Partial<RoomDraft> }
   | { kind: 'code' }
   | { kind: 'publicRoom'; roomId: number }
 
 type Step =
+  | { step: 'add' }
   | { step: 'create'; draft: RoomDraft }
   | { step: 'createLimit'; draft: RoomDraft }
   | { step: 'code' }
@@ -29,6 +34,8 @@ type Step =
 
 function firstStep(start: EntryStart): Step {
   switch (start.kind) {
+    case 'add':
+      return { step: 'add' }
     case 'create':
       return { step: 'create', draft: newDraft(start.draft) }
     case 'code':
@@ -47,12 +54,34 @@ export default function RoomEntryFlow({ start, onClose }: { start: EntryStart; o
 
   const finish = (roomId: number, message: string) => {
     void queryClient.invalidateQueries({ queryKey: ['publicRooms'] })
+    void queryClient.invalidateQueries({ queryKey: homeQueryKey })
     onClose()
     toast(message)
     navigate(`/rooms/${roomId}`)
   }
 
+  // 참여 수(HOM-01). 이미 다 찼으면 방 만들기·초대 코드로 참여 대신 참여 개수 초과 안내(CHL-114)를 띄운다.
+  // 공개방 참여는 참여 확인(CHL-105) 안에서 참여할 수 없는 이유로 알려 준다.
+  const home = useQuery({ queryKey: homeQueryKey, queryFn: getHome })
+  if ((s.step === 'add' || s.step === 'create' || s.step === 'code') && home.isPending) return null
+  const full = home.data !== undefined && home.data.joinedCount >= home.data.maxRooms
+  if ((s.step === 'create' || s.step === 'code') && full) return <RoomLimitModal onClose={onClose} />
+
   switch (s.step) {
+    case 'add':
+      return (
+        <ChallengeAddModal
+          joinedCount={home.data?.joinedCount ?? 0}
+          maxRooms={home.data?.maxRooms ?? 3}
+          onCreate={() => setS({ step: 'create', draft: newDraft() })}
+          onBrowse={() => {
+            onClose()
+            navigate('/public-rooms')
+          }}
+          onCode={() => setS({ step: 'code' })}
+          onClose={onClose}
+        />
+      )
     case 'create':
       return <CreateRoomModal initial={s.draft} onClose={onClose} onNext={(draft) => setS({ step: 'createLimit', draft })} />
     case 'createLimit': {
