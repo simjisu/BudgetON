@@ -6,14 +6,17 @@ import com.budgeton.common.enums.RoundPhase;
 import com.budgeton.common.enums.ShareBucket;
 import com.budgeton.expense.repository.ExpenseRepository;
 import com.budgeton.room.entity.RoomMember;
+import com.budgeton.room.entity.RoomStatus;
 import com.budgeton.room.repository.RoomMemberRepository;
 import com.budgeton.round.calc.BurnRateCalculator;
 import com.budgeton.round.calc.RoundCalendar;
 import com.budgeton.round.dto.CategoryShareDto;
 import com.budgeton.round.dto.MemberRateDto;
 import com.budgeton.round.entity.MemberLimit;
+import com.budgeton.round.entity.JudgeStatus;
 import com.budgeton.round.entity.Round;
 import com.budgeton.round.repository.MemberLimitRepository;
+import com.budgeton.round.repository.RoundRepository;
 import com.budgeton.user.entity.User;
 import com.budgeton.user.service.ProfileImageService;
 import java.math.BigDecimal;
@@ -24,8 +27,12 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -36,6 +43,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class BurnRateService {
 
+	private static final Logger log = LoggerFactory.getLogger(BurnRateService.class);
+
 	private final RoomMemberRepository roomMemberRepository;
 	private final MemberLimitRepository memberLimitRepository;
 	private final ExpenseRepository expenseRepository;
@@ -43,17 +52,49 @@ public class BurnRateService {
 	private final RoundCalendar roundCalendar;
 	private final ProfileImageService profileImageService;
 	private final Clock clock;
+	private final RoundRepository roundRepository;
+	private final AlertService alertService;
 
 	public BurnRateService(RoomMemberRepository roomMemberRepository, MemberLimitRepository memberLimitRepository,
 			ExpenseRepository expenseRepository, BurnRateCalculator burnRateCalculator, RoundCalendar roundCalendar,
-			ProfileImageService profileImageService, Clock clock) {
+			ProfileImageService profileImageService, Clock clock, RoundRepository roundRepository,
+			AlertService alertService) {
 		this.roomMemberRepository = roomMemberRepository;
 		this.memberLimitRepository = memberLimitRepository;
 		this.expenseRepository = expenseRepository;
 		this.burnRateCalculator = burnRateCalculator;
 		this.roundCalendar = roundCalendar;
 		this.profileImageService = profileImageService;
+		this.roundRepository = roundRepository;
+		this.alertService = alertService;
 		this.clock = clock;
+	}
+
+	/**
+	 * 지출이 바뀐 뒤(EV-01) 그 사람이 참여 중인 방마다 소진율 경고를 다시 본다. 바뀐 날짜가 걸친 진행 중 회차만 본다
+	 * (판정이 끝난 회차와 사라진 방은 건너뛴다). 이 메서드에는 @Transactional을 두지 않는다. 방마다 AlertService가
+	 * 새 트랜잭션으로 처리하고, 한 방이 실패해도 로그만 남기고 다음 방을 계속 본다.
+	 */
+	public void onExpenseChanged(Long userId, Set<LocalDate> dates) {
+		for (RoomMember member : roomMemberRepository.findActiveByUserId(userId)) {
+			Long roomId = member.getRoom().getId();
+			try {
+				if (member.getRoom().getStatus() != RoomStatus.ACTIVE) {
+					continue;
+				}
+				Optional<Round> round = roundRepository.findCurrentByRoomId(roomId);
+				if (round.isPresent() && round.get().getJudgeStatus() != JudgeStatus.JUDGED
+						&& overlaps(round.get(), dates)) {
+					alertService.check(userId, roomId, round.get().getId());
+				}
+			} catch (RuntimeException e) {
+				log.warn("소진율 경고 확인에 실패했어요. userId={}, roomId={}", userId, roomId, e);
+			}
+		}
+	}
+
+	private static boolean overlaps(Round round, Set<LocalDate> dates) {
+		return dates.stream().anyMatch(date -> !date.isBefore(round.getStartDate()) && !date.isAfter(round.getEndDate()));
 	}
 
 	/**

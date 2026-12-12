@@ -1,0 +1,89 @@
+import type { ReactNode } from 'react'
+import type { MemberRate } from '../../../types/room'
+import Tag from '../public/Tag'
+import { md } from '../entry/entryText'
+
+/** 사람 모양 아이콘 */
+export function UserIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="9" r="4" />
+      <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+    </svg>
+  )
+}
+
+/** 동그란 프로필 사진. 사진이 없으면 사람 아이콘 */
+export function Avatar({ member, size }: { member: MemberRate; size: number }) {
+  return (
+    <span
+      className="inline-flex flex-none items-center justify-center overflow-hidden rounded-full bg-sunk text-muted"
+      style={{ width: size, height: size }}
+    >
+      {member.profileImageUrl ? (
+        <img src={member.profileImageUrl} alt="" className="h-full w-full object-cover" />
+      ) : (
+        <UserIcon size={Math.round(size / 2)} />
+      )}
+    </span>
+  )
+}
+
+/** 참여자 목록 한 줄씩: 사진·이름·나·방장·'MM.DD 참여' (서버가 나를 맨 앞에 준다) */
+export function MemberList({ members }: { members: MemberRate[] }) {
+  return (
+    <div>
+      {members.map((m, i) => (
+        <div key={m.memberId} className={`flex items-center gap-3 py-3 ${i ? 'border-t border-line' : ''}`}>
+          <Avatar member={m} size={32} />
+          <b className="flex min-w-0 flex-1 items-center gap-1">
+            {m.displayName}
+            {m.me && <Tag>나</Tag>}
+            {m.owner && <Tag>방장</Tag>}
+          </b>
+          <span className="text-[12px] text-muted tabular-nums">{md(m.joinedAt.slice(0, 10))} 참여</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** 원형 진행 그래프. 가운데에 children */
+export function Ring({ rate, size, stroke, color, children }: { rate: number; size: number; stroke: number; color: string; children: ReactNode }) {
+  const r = (size - stroke) / 2
+  const length = 2 * Math.PI * r
+  const filled = (Math.min(Math.max(rate, 0), 100) / 100) * length
+  return (
+    <div className="relative flex-none" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sunk)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeDasharray={`${filled} ${length}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
+    </div>
+  )
+}
+
+/** 투표함 그림. 진행 중인 투표가 없으면 흐리게 */
+export function BallotBoxIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true" className={active ? '' : 'opacity-45 grayscale'}>
+      <g transform="rotate(-8 60 34)">
+        <rect x="43" y="12" width="34" height="40" rx="3" fill="var(--surface)" stroke="var(--c3)" strokeWidth="1.5" />
+        <circle cx="60" cy="38" r="7" fill="none" stroke="var(--accent)" strokeWidth="2" />
+      </g>
+      <path d="M26 49 L94 49 L101 57 L19 57 Z" fill="var(--c2)" />
+      <rect x="43" y="51" width="34" height="3" rx="1.5" fill="var(--ink)" />
+      <rect x="19" y="57" width="82" height="47" rx="5" fill="var(--accent)" />
+      <ellipse cx="60" cy="108" rx="43" ry="4" fill="var(--ink)" opacity=".08" />
+    </svg>
+  )
+}

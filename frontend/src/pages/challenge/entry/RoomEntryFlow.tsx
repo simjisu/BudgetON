@@ -45,8 +45,16 @@ function firstStep(start: EntryStart): Step {
   }
 }
 
+type RoomEntryFlowProps = {
+  start: EntryStart
+  /** 만들기·참여 없이 닫았을 때 */
+  onClose: () => void
+  /** 만들기·참여가 끝났을 때(방 화면으로 가기 직전). 없으면 onClose를 부른다 */
+  onFinish?: () => void
+}
+
 /** 방 만들기·참여 팝업 흐름. 끝나면 방 화면(/rooms/{roomId})으로 간다. */
-export default function RoomEntryFlow({ start, onClose }: { start: EntryStart; onClose: () => void }) {
+export default function RoomEntryFlow({ start, onClose, onFinish }: RoomEntryFlowProps) {
   const [s, setS] = useState<Step>(() => firstStep(start))
   const navigate = useNavigate()
   const toast = useToast()
@@ -55,7 +63,10 @@ export default function RoomEntryFlow({ start, onClose }: { start: EntryStart; o
   const finish = (roomId: number, message: string) => {
     void queryClient.invalidateQueries({ queryKey: ['publicRooms'] })
     void queryClient.invalidateQueries({ queryKey: homeQueryKey })
-    onClose()
+    // 공개방 참여 확인을 방 화면(/rooms/{roomId})에서 띄웠으면 그 화면을 다시 불러온다.
+    void queryClient.invalidateQueries({ queryKey: ['room', roomId] })
+    const done = onFinish ?? onClose
+    done()
     toast(message)
     navigate(`/rooms/${roomId}`)
   }
