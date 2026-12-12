@@ -3,6 +3,7 @@ package com.budgeton.room.controller;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -214,6 +215,30 @@ class RoomControllerTest {
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"))
 				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));
+	}
+
+	// ---- ROM-05 방장 양도
+
+	@Test
+	void 방장을_넘기면_204() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.minusDays(5), "ZZ0020");
+		User friend = userRepository.save(User.create("test-sub-room-api-friend", "room-api-friend@test.invalid",
+				"친구", null, "00000000072", OffsetDateTime.now(clock)));
+		RoomMember target = roomMemberRepository.save(RoomMember.join(room, friend, false, OffsetDateTime.now(clock)));
+
+		mockMvc.perform(put("/api/rooms/{roomId}/owner", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"memberId\":" + target.getId() + "}"))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void 넘겨받을_사람이_없으면_400_INVALID_INPUT() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.minusDays(5), "ZZ0021");
+
+		mockMvc.perform(put("/api/rooms/{roomId}/owner", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
 	}
 
 }
