@@ -3,21 +3,23 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { getRoomDetail } from '../../../api/roomApi'
-import PlaceholderPage from '../../../router/PlaceholderPage'
 import ErrorPage from '../../status/ErrorPage'
 import NotFoundPage from '../../status/NotFoundPage'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
+import JudgedPopup from './JudgedPopup'
+import JudgeLockOverlay from './JudgeLockOverlay'
 import ProgressTop from './ProgressTop'
 import RecruitingView from './RecruitingView'
 import RoomHeader from './RoomHeader'
 
 const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사라진 방일 수도 있어요.'
 
-/** CHL-003 모집 중 · CHL-004 진행 중 (/rooms/:roomId). 판정 대기·판정 완료(CHL-005·006)는 다음 작업 */
+/** CHL-003 모집 중 · CHL-004 진행 중 · CHL-005 판정 대기 잠금 · CHL-006 판정 완료 팝업 (/rooms/:roomId) */
 export default function RoomPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [joinedRoomId, setJoinedRoomId] = useState<number | null>(null)
+  const [closedRecordId, setClosedRecordId] = useState<number | null>(null)
   const roomId = Number(useParams().roomId)
   const validId = Number.isInteger(roomId) && roomId > 0
   const { data: room, error, refetch } = useQuery({
@@ -48,13 +50,15 @@ export default function RoomPage() {
   if (!room) return null
 
   const { phase } = room.round
-  if (phase === 'AWAITING_JUDGEMENT' || phase === 'JUDGED') {
-    return <PlaceholderPage screenId="CHL-005·006" title="판정·결과" />
-  }
+  const popup = room.judgedPopup
   return (
     <>
       <RoomHeader room={room} />
       {phase === 'NOT_STARTED' ? <RecruitingView room={room} /> : <ProgressTop room={room} />}
+      {phase === 'AWAITING_JUDGEMENT' && <JudgeLockOverlay room={room} />}
+      {popup && popup.recordId !== closedRecordId && (
+        <JudgedPopup roomName={room.name} popup={popup} onClosed={() => setClosedRecordId(popup.recordId)} />
+      )}
     </>
   )
 }
