@@ -113,7 +113,7 @@ abstract class WebSocketTestSupport {
 			String[] parts = token.substring("token-".length()).split("~");
 			Jwt.Builder jwt = Jwt.withTokenValue(token).header("alg", "none").subject("test-sub-ws-" + parts[0]);
 			if (parts.length > 1) {
-				jwt.expiresAt(Instant.now().plusSeconds(Long.parseLong(parts[1])));
+				jwt.expiresAt(Instant.now(clock).plusSeconds(Long.parseLong(parts[1])));
 			}
 			return jwt.build();
 		}).when(jwtDecoder).decode(anyString());
