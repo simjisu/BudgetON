@@ -24,6 +24,10 @@ public interface RoundRepository extends JpaRepository<Round, Long> {
 	@Query("select r from Round r where r.room.id = :roomId order by r.roundNo desc limit 1")
 	Optional<Round> findCurrentByRoomIdForShare(@Param("roomId") Long roomId);
 
+	/** 회차가 있는 방의 ID. 회차를 잠그기 전에 방 참여를 확인할 때 쓴다(엔티티를 미리 읽어 두지 않게). */
+	@Query("select r.room.id from Round r where r.id = :id")
+	Optional<Long> findRoomIdById(@Param("id") Long id);
+
 	/**
 	 * 회차를 FOR UPDATE로 잠그고 읽는다(예약 작업·시연·서버 시작 따라잡기가 같은 회차를 동시에 판정하지 않게).
 	 * @Transactional 안에서만 부른다.

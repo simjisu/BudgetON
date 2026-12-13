@@ -2,6 +2,8 @@ package com.budgeton.round.service;
 
 import com.budgeton.common.enums.Category;
 import com.budgeton.expense.repository.ExpenseRepository;
+import com.budgeton.notification.event.NotificationEvent;
+import com.budgeton.notification.service.NotificationMessageFactory;
 import com.budgeton.round.calc.BurnRateCalculator;
 import com.budgeton.round.calc.JudgementCalculator;
 import com.budgeton.round.calc.PersonalJudgement;
@@ -10,27 +12,30 @@ import com.budgeton.round.entity.JudgeStatus;
 import com.budgeton.round.entity.MemberLimit;
 import com.budgeton.round.entity.Round;
 import com.budgeton.round.entity.RoundResult;
+import com.budgeton.round.entity.RoundResultCategory;
 import com.budgeton.round.repository.MemberLimitRepository;
 import com.budgeton.round.repository.RoundRepository;
 import com.budgeton.round.repository.RoundResultRepository;
-import com.budgeton.vote.entity.VoteStatus;
-import com.budgeton.vote.repository.VoteRepository;
+import com.budgeton.vote.service.VoteService;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 판정(BT-01, DEM-02, BT-05가 모두 judge를 부른다). 순서는 DB 설계 설명 10.1절.
- * 지금은 ①~④만 한다. ⑤ AI 리포트 MAKING·ReportRequestedEvent와
- * 커밋 뒤 RESULT·LIMIT_RENEW·VOTE(무효) 알림은 AiReport 엔티티와 NotificationMessageFactory가 들어오면 더한다.
+ * ①~④와 커밋 뒤 VOTE(무효)·RESULT·LIMIT_RENEW 알림을 한다.
+ * ⑤ AI 리포트 MAKING·ReportRequestedEvent는 AI 리포트 공통 기능이 들어오면 더한다.
  */
 @Service
 public class JudgementService {
@@ -40,27 +45,32 @@ public class JudgementService {
 	private final RoundRepository roundRepository;
 	private final MemberLimitRepository memberLimitRepository;
 	private final RoundResultRepository roundResultRepository;
-	private final VoteRepository voteRepository;
+	private final VoteService voteService;
 	private final ExpenseRepository expenseRepository;
 	private final RoundLifecycleService roundLifecycleService;
 	private final JudgementCalculator judgementCalculator;
 	private final BurnRateCalculator burnRateCalculator;
+	private final NotificationMessageFactory notificationMessageFactory;
+	private final ApplicationEventPublisher eventPublisher;
 	private final TransactionTemplate tx;
 	private final Clock clock;
 
 	public JudgementService(RoundRepository roundRepository, MemberLimitRepository memberLimitRepository,
-			RoundResultRepository roundResultRepository, VoteRepository voteRepository,
+			RoundResultRepository roundResultRepository, VoteService voteService,
 			ExpenseRepository expenseRepository, RoundLifecycleService roundLifecycleService,
-			JudgementCalculator judgementCalculator, BurnRateCalculator burnRateCalculator, TransactionTemplate tx,
-			Clock clock) {
+			JudgementCalculator judgementCalculator, BurnRateCalculator burnRateCalculator,
+			NotificationMessageFactory notificationMessageFactory, ApplicationEventPublisher eventPublisher,
+			TransactionTemplate tx, Clock clock) {
 		this.roundRepository = roundRepository;
 		this.memberLimitRepository = memberLimitRepository;
 		this.roundResultRepository = roundResultRepository;
-		this.voteRepository = voteRepository;
+		this.voteService = voteService;
 		this.expenseRepository = expenseRepository;
 		this.roundLifecycleService = roundLifecycleService;
 		this.judgementCalculator = judgementCalculator;
 		this.burnRateCalculator = burnRateCalculator;
+		this.notificationMessageFactory = notificationMessageFactory;
+		this.eventPublisher = eventPublisher;
 		this.tx = tx;
 		this.clock = clock;
 	}
@@ -88,9 +98,9 @@ public class JudgementService {
 		}
 		OffsetDateTime now = OffsetDateTime.now(clock);
 
-		// ① 판정 대기(방 잠김), 진행 중 투표는 회차 종료로 무효
+		// ① 판정 대기(방 잠김), 진행 중 투표는 회차 종료로 무효(참여자에게 VOTE 알림)
 		round.startJudging();
-		voteRepository.findOpenByRoundId(roundId).ifPresent(vote -> vote.close(VoteStatus.INVALID_ROUND_END, now));
+		voteService.invalidateByRoundEnd(round, now);
 
 		// ② 지금 참여 중인 사람마다 결과 저장(나간 사람은 나갈 때 ABANDONED 결과가 이미 있다)
 		List<MemberLimit> activeLimits = memberLimitRepository.findByRoundId(roundId).stream()
@@ -106,7 +116,37 @@ public class JudgementService {
 		round.judged(teamSuccess, (short) results.size(), successCount, now);
 
 		// ④ 다음 회차와 한도 복사
-		roundLifecycleService.openNextRound(round, activeLimits);
+		Round next = roundLifecycleService.openNextRound(round, activeLimits);
+
+		// 커밋 뒤 저장되는 알림: 사람마다 문장이 달라 한 명씩 보낸다
+		results.forEach(result -> eventPublisher.publishEvent(resultNotice(round, result)));
+		activeLimits.forEach(limit -> eventPublisher.publishEvent(limitRenewNotice(next, limit)));
+	}
+
+	/** 챌린지 결과(RESULT). 소진율은 반올림한 정수(%), 넘은 카테고리는 카테고리 순서대로 */
+	private NotificationEvent resultNotice(Round round, RoundResult result) {
+		List<String> overCategories = result.getCategories().stream()
+				.filter(RoundResultCategory::isExceeded)
+				.map(category -> category.getCategory().label())
+				.toList();
+		return notificationMessageFactory.result(List.of(result.getUser().getId()), round.getRoom().getId(),
+				round.getId(), result.getId(), round.getRoom().getName(), round.getRoundNo(),
+				result.getBurnRate().setScale(0, RoundingMode.HALF_UP).intValue(), overCategories, result.isSuccess(),
+				result.getUser().isAiConsent());
+	}
+
+	/** 다음 기간 한도 확인(LIMIT_RENEW). 다음 회차 한도는 이번 한도를 그대로 복사했다 */
+	private NotificationEvent limitRenewNotice(Round next, MemberLimit limit) {
+		Map<String, Long> categoryLimits = new LinkedHashMap<>();
+		for (Category category : Category.values()) {
+			limit.getCategoryLimits().stream()
+					.filter(categoryLimit -> categoryLimit.getCategory() == category)
+					.findFirst()
+					.ifPresent(categoryLimit -> categoryLimits.put(category.label(), categoryLimit.getAmount()));
+		}
+		return notificationMessageFactory.limitRenew(limit.getMember().getUser().getId(), next.getRoom().getId(),
+				next.getId(), next.getRoom().getName(), next.getStartDate(), next.getRoundNo(), limit.getLimitAmount(),
+				categoryLimits);
 	}
 
 	/** 시작일~종료일 지출로 개인 판정. 카테고리는 9개 모두 저장한다(지출이 없으면 0원, 한도를 안 정했으면 null). */

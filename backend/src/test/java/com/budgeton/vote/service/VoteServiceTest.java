@@ -525,4 +525,93 @@ class VoteServiceTest {
 		assertThat(notifications("투표 결과")).isEmpty();
 	}
 
+	// ---- BT-02 48시간 마감·리마인드
+
+	List<NotificationEvent> notifications(String title, Long voteId) {
+		return notifications(title).stream().filter(event -> voteId.equals(event.voteId())).toList();
+	}
+
+	@Test
+	void 마감_시각이_지나면_반대가_없을_때_통과로_마감하고_한도를_올린다() {
+		Round round = ratioRoom(today.minusDays(10));
+		Long voteId = voteService.propose(me.getId(), roomId(round), limitUp(700_000L)).voteId();
+		entityManager.flush();
+
+		voteService.closeDue(now.plus(Vote.VOTING_PERIOD).plusMinutes(1));
+
+		assertThat(reload(voteId).getStatus()).isEqualTo(VoteStatus.PASSED);
+		assertThat(myLimitAmount(round, me)).isEqualTo(700_000L);
+		assertThat(notifications("투표 결과", voteId)).singleElement().satisfies(event -> {
+			assertThat(event.userIds()).containsExactlyInAnyOrder(me.getId(), other.getId());
+			assertThat(event.body()).isEqualTo("투표 방 · 통과했어요");
+			assertThat(event.detail()).contains("찬성 1, 반대 0, 미응답 1");
+		});
+	}
+
+	@Test
+	void 마감_때_응답이_절반_미만이면_응답_부족_무효다() {
+		Round round = ratioRoom(today.minusDays(10));
+		join(round, third, false, now, LimitMode.DIRECT, 500_000L);
+		Long voteId = voteService.propose(me.getId(), roomId(round), limitUp(700_000L)).voteId();
+		entityManager.flush();
+
+		voteService.closeDue(now.plus(Vote.VOTING_PERIOD).plusMinutes(1));
+
+		assertThat(reload(voteId).getStatus()).isEqualTo(VoteStatus.INVALID_LOW_RESPONSE);
+		assertThat(myLimitAmount(round, me)).isEqualTo(500_000L);
+		assertThat(notifications("투표 결과", voteId)).singleElement()
+				.satisfies(event -> assertThat(event.body()).isEqualTo("투표 방 · 응답이 부족해 무효가 됐어요"));
+	}
+
+	@Test
+	void 마감_시각_전이면_마감하지_않는다() {
+		Round round = ratioRoom(today.minusDays(10));
+		Long voteId = voteService.propose(me.getId(), roomId(round), ruleAdd("커피 금지")).voteId();
+		entityManager.flush();
+
+		voteService.closeDue(now.plus(Vote.VOTING_PERIOD).minusMinutes(1));
+
+		assertThat(reload(voteId).getStatus()).isEqualTo(VoteStatus.OPEN);
+		assertThat(notifications("투표 결과", voteId)).isEmpty();
+	}
+
+	@Test
+	void 이미_끝난_투표를_마감하면_VOTE_CLOSED() {
+		Round round = ratioRoom(today.minusDays(10));
+		Long voteId = voteService.propose(me.getId(), roomId(round), ruleAdd("커피 금지")).voteId();
+		voteService.cast(other.getId(), voteId, ballot(BallotChoice.YES));
+
+		assertError(() -> voteService.close(voteId, now), ErrorCode.VOTE_CLOSED);
+	}
+
+	@Test
+	void 마감_12시간_전이_되면_응답하지_않은_투표권자에게_한_번만_리마인드한다() {
+		Round round = ratioRoom(today.minusDays(10));
+		join(round, third, false, now.plusMinutes(1), LimitMode.DIRECT, 500_000L); // 투표 뒤에 들어와 투표권 없음
+		Long voteId = voteService.propose(me.getId(), roomId(round), ruleAdd("커피 금지")).voteId();
+		entityManager.flush();
+		OffsetDateTime remindAt = now.plus(Vote.VOTING_PERIOD).minusHours(12).plusMinutes(1);
+
+		voteService.remindDue(remindAt);
+		voteService.remindDue(remindAt.plusMinutes(1));
+
+		assertThat(notifications("투표 마감 12시간 전", voteId)).singleElement().satisfies(event -> {
+			assertThat(event.userIds()).containsExactly(other.getId());
+			assertThat(event.body()).isEqualTo("투표 방 · 새 규칙");
+		});
+		assertThat(reload(voteId).getReminderSentAt()).isNotNull();
+	}
+
+	@Test
+	void 마감_12시간_전보다_이르면_리마인드하지_않는다() {
+		Round round = ratioRoom(today.minusDays(10));
+		Long voteId = voteService.propose(me.getId(), roomId(round), ruleAdd("커피 금지")).voteId();
+		entityManager.flush();
+
+		voteService.remindDue(now.plus(Vote.VOTING_PERIOD).minusHours(12).minusMinutes(1));
+
+		assertThat(notifications("투표 마감 12시간 전", voteId)).isEmpty();
+		assertThat(reload(voteId).getReminderSentAt()).isNull();
+	}
+
 }
