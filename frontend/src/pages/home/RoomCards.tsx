@@ -5,11 +5,6 @@ import RoomEntryFlow, { type EntryStart } from '../challenge/entry/RoomEntryFlow
 import { md, pctText, won } from './format'
 import { BTN, CARD, GHOST, PRIMARY, TAG, TAG_ACCENT, TAG_OK, TAG_WARN } from './styles'
 
-// 챌린지 추가(CHL-101) 팝업은 지원님 RoomEntryFlow에 { kind: 'add' }가 생기면 아래처럼 연결한다.
-//   const [entry, setEntry] = useState<EntryStart | null>(null)
-//   챌린지 추가: setEntry({ kind: 'add' })
-//   {entry && <RoomEntryFlow start={entry} onClose={() => setEntry(null)} />}
-
 /** HOM-001 참여 중인 방 카드 줄 · 방이 없으면 HOM-002 빈 홈 안내 */
 export default function RoomCards({ home }: { home: HomeResponse }) {
   // 판정 완료(JUDGED) 카드는 정상 동작에서 오지 않는다. 오더라도 그리지 않는다.
@@ -135,21 +130,26 @@ function BurnRateBar({ rate, progress }: { rate: number; progress: number }) {
 }
 
 function AddCard({ joined, max }: { joined: number; max: number }) {
+  // 챌린지 추가(CHL-101) 팝업
+  const [entry, setEntry] = useState<EntryStart | null>(null)
   return (
-    // CHL-101 챌린지 추가: 지원님 RoomEntryFlow가 합쳐지면 setEntry({ kind: 'add' })로 연결한다(위 주석).
-    <button
-      type="button"
-      aria-label="챌린지 추가"
-      className="flex min-h-[200px] flex-col items-center justify-center gap-2.5 rounded-[18px] border-2 border-dashed border-line bg-transparent text-muted hover:border-accent hover:bg-accent-soft"
-    >
-      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-[34px] leading-none font-light text-accent">
-        +
-      </span>
-      <b className="text-fg">챌린지 추가</b>
-      <span className="text-[12px]">
-        {joined}/{max} · {max - joined}개 더 참여할 수 있어요
-      </span>
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label="챌린지 추가"
+        className="flex min-h-[200px] flex-col items-center justify-center gap-2.5 rounded-[18px] border-2 border-dashed border-line bg-transparent text-muted hover:border-accent hover:bg-accent-soft"
+        onClick={() => setEntry({ kind: 'add' })}
+      >
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-[34px] leading-none font-light text-accent">
+          +
+        </span>
+        <b className="text-fg">챌린지 추가</b>
+        <span className="text-[12px]">
+          {joined}/{max} · {max - joined}개 더 참여할 수 있어요
+        </span>
+      </button>
+      {entry && <RoomEntryFlow start={entry} onClose={() => setEntry(null)} />}
+    </>
   )
 }
 
