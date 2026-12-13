@@ -13,13 +13,17 @@ import com.budgeton.room.entity.RoomMember;
 import com.budgeton.room.entity.RoomType;
 import com.budgeton.room.repository.RoomMemberRepository;
 import com.budgeton.room.repository.RoomRepository;
+import com.budgeton.round.entity.LimitMode;
+import com.budgeton.round.entity.MemberLimit;
 import com.budgeton.round.entity.Round;
+import com.budgeton.round.repository.MemberLimitRepository;
 import com.budgeton.round.repository.RoundRepository;
 import com.budgeton.user.entity.User;
 import com.budgeton.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +59,9 @@ class RoomControllerTest {
 
 	@Autowired
 	RoundRepository roundRepository;
+
+	@Autowired
+	MemberLimitRepository memberLimitRepository;
 
 	@Autowired
 	Clock clock;
@@ -147,6 +154,32 @@ class RoomControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"myLimit": %s}""".formatted(DIRECT_LIMIT)))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"))
+				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));
+	}
+
+	// ---- ROM-03 방 화면
+
+	@Test
+	void 참여_중인_방_화면을_200으로_돌려준다() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.minusDays(5), "ZZ0010");
+		Round round = roundRepository.findCurrentByRoomId(room.getId()).orElseThrow();
+		RoomMember member = roomMemberRepository.findActive(room.getId(), me.getId()).orElseThrow();
+		memberLimitRepository.save(MemberLimit.create(round, member, LimitMode.FIXED, null, null, 300000L, Map.of()));
+
+		mockMvc.perform(get("/api/rooms/{roomId}", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.roomId").value(room.getId()))
+				.andExpect(jsonPath("$.data.round.phase").value("IN_PROGRESS"))
+				.andExpect(jsonPath("$.data.members[0].me").value(true))
+				.andExpect(jsonPath("$.data.myLimit.limitAmount").value(300000))
+				.andExpect(jsonPath("$.data.judgedPopup").isEmpty());
+	}
+
+	@Test
+	void 참여하지_않은_방_화면은_404_ROOM_NOT_FOUND() throws Exception {
+		mockMvc.perform(get("/api/rooms/{roomId}", -1L).header(HttpHeaders.AUTHORIZATION, TOKEN))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"))
 				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));

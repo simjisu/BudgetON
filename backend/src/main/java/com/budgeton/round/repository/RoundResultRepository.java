@@ -4,6 +4,8 @@ import com.budgeton.round.entity.ResultType;
 import com.budgeton.round.entity.RoundResult;
 import java.util.Collection;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface RoundResultRepository extends JpaRepository<RoundResult, Long> {
@@ -13,5 +15,12 @@ public interface RoundResultRepository extends JpaRepository<RoundResult, Long> 
 
 	/** 내 결과 중 결과 종류가 results에 드는 것(RES-01·02는 SUCCESS·FAIL만 본인 결과로 본다) */
 	Optional<RoundResult> findByIdAndUserIdAndResultIn(Long id, Long userId, Collection<ResultType> results);
+
+	/** 판정 완료 팝업 대상(ROM-03 judgedPopup): 그 방 roundNo 회차의 내 SUCCESS·FAIL 결과 중 아직 팝업을 보지 않은 것 */
+	@Query("select r from RoundResult r join fetch r.round where r.user.id = :userId"
+			+ " and r.round.room.id = :roomId and r.round.roundNo = :roundNo and r.popupSeenAt is null"
+			+ " and r.result in (com.budgeton.round.entity.ResultType.SUCCESS, com.budgeton.round.entity.ResultType.FAIL)")
+	Optional<RoundResult> findUnseenPopup(@Param("userId") Long userId, @Param("roomId") Long roomId,
+			@Param("roundNo") int roundNo);
 
 }
