@@ -63,6 +63,15 @@ export type ShareBucket = 'FOOD' | 'HOUSING_TELECOM' | 'TRANSPORT' | 'SHOPPING' 
 
 export type CategoryShare = { bucket: ShareBucket; ratio: number }
 
+/** ROM-04 초대 코드·링크(InviteResponseDto) */
+export type InviteResponse = {
+  /** 영어 대문자·숫자 6자 */
+  inviteCode: string
+  inviteUrl: string
+  /** 참여 마감일(시작일 + 14일), yyyy-MM-dd */
+  recruitUntil: string
+}
+
 /** 참여자(MemberRateDto). 금액은 오지 않는다 */
 export type MemberRate = {
   memberId: number

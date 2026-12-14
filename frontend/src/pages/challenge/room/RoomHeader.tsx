@@ -1,10 +1,15 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { RoomDetail } from '../../../types/room'
 import { BTN_SM, CHIP, CHIP_OFF, GHOST } from '../public/styles'
 import Tag from '../public/Tag'
+import InviteModal from './InviteModal'
+import LeaveModal from './LeaveModal'
 import { limitButtonText } from './roomText'
+import TransferOwnerModal from './TransferOwnerModal'
 
-// 버튼이 여는 팝업(CHL-111·112·113)은 그 화면을 만들 때 연결한다.
+/** 위쪽 버튼이 여는 팝업: 방장 양도(CHL-112) · 초대 코드·링크(CHL-111) · 나가기 확인(CHL-113) */
+type Popup = 'transfer' | 'invite' | 'leave' | null
 
 /** CHL-003·004 위쪽: 뒤로 가기, 방 이름·꼬리표, 방장 양도·초대 코드·한도·나가기 버튼 */
 export default function RoomHeader({ room, onChangeLimit }: { room: RoomDetail; onChangeLimit: () => void }) {
@@ -13,6 +18,8 @@ export default function RoomHeader({ room, onChangeLimit }: { room: RoomDetail; 
   const notStarted = round.phase === 'NOT_STARTED'
   const limitText = notStarted ? null : limitButtonText(room)
   const button = `${BTN_SM} ${GHOST}`
+  const [popup, setPopup] = useState<Popup>(null)
+  const close = () => setPopup(null)
 
   return (
     <>
@@ -31,12 +38,12 @@ export default function RoomHeader({ room, onChangeLimit }: { room: RoomDetail; 
         ))}
         <div className="ml-auto flex flex-wrap gap-1.5">
           {room.owner && room.members.length > 1 && (
-            <button type="button" className={button}>
+            <button type="button" className={button} onClick={() => setPopup('transfer')}>
               방장 양도
             </button>
           )}
           {room.roomType === 'INVITE' && round.recruiting && (
-            <button type="button" className={button}>
+            <button type="button" className={button} onClick={() => setPopup('invite')}>
               초대 코드·링크
             </button>
           )}
@@ -45,11 +52,14 @@ export default function RoomHeader({ room, onChangeLimit }: { room: RoomDetail; 
               {limitText}
             </button>
           )}
-          <button type="button" className={button}>
+          <button type="button" className={button} onClick={() => setPopup('leave')}>
             나가기
           </button>
         </div>
       </div>
+      {popup === 'transfer' && <TransferOwnerModal room={room} onClose={close} />}
+      {popup === 'invite' && <InviteModal roomId={room.roomId} onClose={close} />}
+      {popup === 'leave' && <LeaveModal room={room} onClose={close} />}
     </>
   )
 }
