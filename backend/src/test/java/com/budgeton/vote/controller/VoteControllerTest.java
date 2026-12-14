@@ -1,6 +1,7 @@
 package com.budgeton.vote.controller;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,7 +40,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-// VOT-02·03. 토큰 해석만 가짜로 두고 실제 보안 설정·검증·오류 처리를 거친다. 로컬 DB가 필요하고 저장한 내용은 되돌린다.
+// VOT-01·02·03. 토큰 해석만 가짜로 두고 실제 보안 설정·검증·오류 처리를 거친다. 로컬 DB가 필요하고 저장한 내용은 되돌린다.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -176,6 +177,37 @@ class VoteControllerTest {
 						{"choice": "MAYBE"}"""))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+	}
+
+	// ---- VOT-01 투표함
+
+	@Test
+	void 투표함을_열면_200과_투표함을_돌려준다() throws Exception {
+		voteRepository.save(Vote.openRuleAdd(round, owner, null, "더해요", "커피 금지", (short) 2, now));
+
+		mockMvc.perform(get("/api/rooms/{roomId}/votes", round.getRoom().getId())
+				.header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.openVote.newRule").value("커피 금지"))
+				.andExpect(jsonPath("$.data.openVote.canVote").value(true))
+				.andExpect(jsonPath("$.data.canPropose").value(false))
+				.andExpect(jsonPath("$.data.proposeBlockedReason").value("VOTE_OPEN"))
+				.andExpect(jsonPath("$.data.canProposeLimitUp").value(true))
+				.andExpect(jsonPath("$.data.canAddRule").value(true))
+				.andExpect(jsonPath("$.data.passedByRound").isArray());
+	}
+
+	@Test
+	void 참여하지_않은_방의_투표함이면_404_ROOM_NOT_FOUND() throws Exception {
+		Room another = roomRepository.save(Room.create("남의 방", RoomType.INVITE, LimitMethod.RATIO, null, null, null,
+				(short) 4));
+		roundRepository.save(Round.first(another, LocalDate.now(clock).minusDays(10), "VOTE02"));
+		roomMemberRepository.save(RoomMember.join(another, owner, true, now));
+
+		mockMvc.perform(get("/api/rooms/{roomId}/votes", another.getId())
+				.header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"));
 	}
 
 }
