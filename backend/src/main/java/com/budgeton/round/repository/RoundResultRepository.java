@@ -3,7 +3,9 @@ package com.budgeton.round.repository;
 import com.budgeton.round.entity.ResultType;
 import com.budgeton.round.entity.RoundResult;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,5 +24,10 @@ public interface RoundResultRepository extends JpaRepository<RoundResult, Long> 
 			+ " and r.result in (com.budgeton.round.entity.ResultType.SUCCESS, com.budgeton.round.entity.ResultType.FAIL)")
 	Optional<RoundResult> findUnseenPopup(@Param("userId") Long userId, @Param("roomId") Long roomId,
 			@Param("roundNo") int roundNo);
+
+	/** 내 결과를 회차 시작일 역순(같으면 나중에 생긴 결과 먼저)으로. 회차·방을 함께 읽는다(ROM-02 지난 챌린지) */
+	@Query("select r from RoundResult r join fetch r.round rd join fetch rd.room where r.user.id = :userId"
+			+ " order by rd.startDate desc, r.id desc")
+	List<RoundResult> findRecentByUserId(@Param("userId") Long userId, Limit limit);
 
 }

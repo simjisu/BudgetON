@@ -4,6 +4,7 @@ import com.budgeton.common.dto.ApiResultDto;
 import com.budgeton.common.security.CurrentUser;
 import com.budgeton.common.security.LoginUser;
 import com.budgeton.room.dto.InviteResponseDto;
+import com.budgeton.room.dto.MyRoomsResponseDto;
 import com.budgeton.room.dto.OwnerTransferRequestDto;
 import com.budgeton.room.dto.RoomCreateRequestDto;
 import com.budgeton.room.dto.RoomDetailResponseDto;
@@ -43,6 +44,12 @@ public class RoomController {
 			@Valid @RequestBody RoomCreateRequestDto request) {
 		RoomIdResponseDto created = roomCreateService.create(user.userId(), request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResultDto.ok(created));
+	}
+
+	/** ROM-02 챌린지 홈 */
+	@GetMapping("/me")
+	public ApiResultDto<MyRoomsResponseDto> myRooms(@LoginUser CurrentUser user) {
+		return ApiResultDto.ok(roomQueryService.myRooms(user.userId()));
 	}
 
 	/** ROM-03 방 화면 */
