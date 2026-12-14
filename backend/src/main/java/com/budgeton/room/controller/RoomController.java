@@ -14,6 +14,7 @@ import com.budgeton.room.service.RoomQueryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -62,6 +63,13 @@ public class RoomController {
 	public ResponseEntity<Void> transferOwner(@LoginUser CurrentUser user, @PathVariable Long roomId,
 			@Valid @RequestBody OwnerTransferRequestDto request) {
 		roomLeaveService.transferOwner(user.userId(), roomId, request);
+		return ResponseEntity.noContent().build();
+	}
+
+	/** ROM-06 나가기 → 204 */
+	@DeleteMapping("/{roomId}/members/me")
+	public ResponseEntity<Void> leave(@LoginUser CurrentUser user, @PathVariable Long roomId) {
+		roomLeaveService.leave(user.userId(), roomId);
 		return ResponseEntity.noContent().build();
 	}
 

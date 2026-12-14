@@ -287,6 +287,26 @@ public class VoteService {
 		});
 	}
 
+	/**
+	 * 제안자가 방을 나갈 때(ROM-06, USR-10) 그 사람이 올린 진행 중 한도 올리기 투표를 무효로 끝내고 남은 참여자에게 알린다.
+	 * 방 규칙 투표는 그대로 둔다. 방·회차를 잠근 쪽의 트랜잭션 안에서, 제안자를 나가게 한 뒤에 부른다(알림 대상이 남은 사람).
+	 */
+	public void invalidateByProposerLeft(Round round, Long proposerUserId, OffsetDateTime now) {
+		voteRepository.findOpenLimitUpIdByProposer(round.getId(), proposerUserId)
+				.flatMap(voteRepository::findByIdForUpdate)
+				.filter(Vote::isOpen)
+				.ifPresent(vote -> {
+					vote.close(VoteStatus.INVALID_PROPOSER_LEFT, now);
+					Room room = round.getRoom();
+					List<Long> recipients = activeUserIds(room.getId());
+					if (!recipients.isEmpty()) {
+						eventPublisher.publishEvent(notificationMessageFactory.voteInvalidProposerLeft(recipients,
+								room.getId(), round.getId(), vote.getId(), room.getName(),
+								VoteResponseDto.of(vote, null, false).displayTitle()));
+					}
+				});
+	}
+
 	/** 투표권자: 지금 참여 중이고 투표를 올린 시각 전에(같은 시각 포함) 참여했다. */
 	public static boolean isEligible(RoomMember member, Vote vote) {
 		return member.isActive() && !member.getJoinedAt().isAfter(vote.getCreatedAt());

@@ -5,27 +5,42 @@ import com.budgeton.common.exception.ErrorCode;
 import com.budgeton.common.security.RoomAccessGuard;
 import com.budgeton.notification.service.NotificationMessageFactory;
 import com.budgeton.room.dto.OwnerTransferRequestDto;
+import com.budgeton.room.entity.LeaveType;
 import com.budgeton.room.entity.Room;
 import com.budgeton.room.entity.RoomMember;
 import com.budgeton.room.repository.RoomMemberRepository;
 import com.budgeton.room.repository.RoomRepository;
 import com.budgeton.round.calc.RoundCalendar;
+import com.budgeton.round.entity.MemberLimit;
+import com.budgeton.round.entity.ResultType;
 import com.budgeton.round.entity.Round;
+import com.budgeton.round.entity.RoundResult;
+import com.budgeton.round.event.BurnRateChangedEvent;
+import com.budgeton.round.repository.MemberLimitRepository;
 import com.budgeton.round.repository.RoundRepository;
+import com.budgeton.round.repository.RoundResultRepository;
+import com.budgeton.round.service.JudgementService;
+import com.budgeton.vote.service.VoteService;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** ROM-05 방장 양도. 나가기(ROM-06)·탈퇴(USR-10)의 나가기 처리도 이 클래스에 더한다. */
+/** ROM-05 방장 양도 · ROM-06 나가기. 탈퇴(USR-10)의 나가기 처리도 이 클래스에 더한다. */
 @Service
 public class RoomLeaveService {
 
 	private final RoomRepository roomRepository;
 	private final RoomMemberRepository roomMemberRepository;
 	private final RoundRepository roundRepository;
+	private final MemberLimitRepository memberLimitRepository;
+	private final RoundResultRepository roundResultRepository;
+	private final JudgementService judgementService;
+	private final VoteService voteService;
 	private final RoomAccessGuard roomAccessGuard;
 	private final RoundCalendar roundCalendar;
 	private final NotificationMessageFactory notificationMessageFactory;
@@ -34,12 +49,18 @@ public class RoomLeaveService {
 	private final Clock clock;
 
 	public RoomLeaveService(RoomRepository roomRepository, RoomMemberRepository roomMemberRepository,
-			RoundRepository roundRepository, RoomAccessGuard roomAccessGuard, RoundCalendar roundCalendar,
+			RoundRepository roundRepository, MemberLimitRepository memberLimitRepository,
+			RoundResultRepository roundResultRepository, JudgementService judgementService, VoteService voteService,
+			RoomAccessGuard roomAccessGuard, RoundCalendar roundCalendar,
 			NotificationMessageFactory notificationMessageFactory, ApplicationEventPublisher eventPublisher,
 			EntityManager entityManager, Clock clock) {
 		this.roomRepository = roomRepository;
 		this.roomMemberRepository = roomMemberRepository;
 		this.roundRepository = roundRepository;
+		this.memberLimitRepository = memberLimitRepository;
+		this.roundResultRepository = roundResultRepository;
+		this.judgementService = judgementService;
+		this.voteService = voteService;
 		this.roomAccessGuard = roomAccessGuard;
 		this.roundCalendar = roundCalendar;
 		this.notificationMessageFactory = notificationMessageFactory;
@@ -78,6 +99,68 @@ public class RoomLeaveService {
 		Room room = me.getRoom();
 		eventPublisher.publishEvent(notificationMessageFactory.ownerTransferred(target.getUser().getId(), roomId,
 				round.getId(), room.getName(), me.getUser().displayName()));
+	}
+
+	/**
+	 * ROM-06. 순서: 방 FOR UPDATE → 참여 확인(ROOM_NOT_FOUND) → 회차 FOR SHARE(판정과 겹치지 않게) → 판정 대기(ROUND_JUDGING)
+	 * → 진행 중이면 그 시점 값으로 ABANDONED 결과 → 나가기(LEFT) → 내 한도 올리기 투표 무효(남은 사람에게 VOTE 알림)
+	 * → 남은 사람 수에 따라 방 소멸 또는 방장 승계 → 커밋 뒤 방 소진율 갱신(BurnRateChangedEvent).
+	 * 방 소멸: 아무도 안 남으면 소멸. 한 명 남으면 진행 중일 때만 소멸하고 남은 사람에게 DISSOLVED 결과·ROOM_DISSOLVED 알림
+	 * (시작 전에는 방을 남겨 다른 사람을 기다린다). 방이 사라지면 방장 승계는 하지 않는다. 내 가계부는 그대로 둔다.
+	 */
+	@Transactional
+	public void leave(Long userId, Long roomId) {
+		roomRepository.findByIdForUpdate(roomId); // 없는 방은 아래 참여 확인에서 ROOM_NOT_FOUND
+		RoomMember me = roomAccessGuard.check(roomId, userId);
+		Round round = roundRepository.findCurrentByRoomIdForShare(roomId).orElseThrow();
+		LocalDate today = LocalDate.now(clock);
+		if (roundCalendar.awaitingJudgement(round, today)) {
+			throw new BusinessException(ErrorCode.ROUND_JUDGING);
+		}
+		OffsetDateTime now = OffsetDateTime.now(clock);
+		boolean started = !today.isBefore(round.getStartDate());
+
+		if (started) {
+			roundResultRepository.save(snapshot(round, me, ResultType.ABANDONED, now));
+		}
+		me.leave(LeaveType.LEFT, now);
+		entityManager.flush();
+		voteService.invalidateByProposerLeft(round, userId, now);
+
+		Room room = me.getRoom();
+		List<RoomMember> remaining = roomMemberRepository.findActiveByRoomId(roomId);
+		if (remaining.isEmpty() || (started && remaining.size() == 1)) {
+			dissolve(room, round, remaining, now);
+		} else if (me.isOwner()) {
+			// 나간 방장의 표시를 먼저 지운다(방장 이름 조회가 가장 최근 방장 표시를 읽음)
+			me.releaseOwner();
+			entityManager.flush();
+			RoomMember successor = remaining.get(0); // 참여한 순서대로 온다
+			successor.becomeOwner();
+			eventPublisher.publishEvent(notificationMessageFactory.ownerSucceeded(successor.getUser().getId(), roomId,
+					round.getId(), room.getName()));
+		}
+		eventPublisher.publishEvent(new BurnRateChangedEvent(roomId, round.getId()));
+	}
+
+	/** 방 소멸: 남은 사람(0~1명)은 그 회차를 DISSOLVED 결과로 남기고 방에서 빠지며 알림을 받는다. */
+	private void dissolve(Room room, Round round, List<RoomMember> remaining, OffsetDateTime now) {
+		room.dissolve(now);
+		for (RoomMember member : remaining) {
+			roundResultRepository.save(snapshot(round, member, ResultType.DISSOLVED, now));
+			member.leave(LeaveType.DISSOLVED, now);
+		}
+		if (!remaining.isEmpty()) {
+			eventPublisher.publishEvent(notificationMessageFactory.roomDissolved(
+					remaining.stream().map(member -> member.getUser().getId()).toList(), room.getId(), round.getId(),
+					room.getName(), true));
+		}
+	}
+
+	private RoundResult snapshot(Round round, RoomMember member, ResultType type,
+			OffsetDateTime now) {
+		MemberLimit limit = memberLimitRepository.findByRoundIdAndMemberId(round.getId(), member.getId()).orElseThrow();
+		return judgementService.snapshot(round, limit, type, now);
 	}
 
 }
