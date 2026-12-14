@@ -8,9 +8,10 @@ import NotFoundPage from '../../status/NotFoundPage'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
 import JudgedPopup from './JudgedPopup'
 import JudgeLockOverlay from './JudgeLockOverlay'
-import ProgressTop from './ProgressTop'
+import ProgressTop, { DemoBox } from './ProgressTop'
 import RecruitingView from './RecruitingView'
 import RoomHeader from './RoomHeader'
+import RoomTabs from './RoomTabs'
 
 const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사라진 방일 수도 있어요.'
 
@@ -54,7 +55,15 @@ export default function RoomPage() {
   return (
     <>
       <RoomHeader room={room} />
-      {phase === 'NOT_STARTED' ? <RecruitingView room={room} /> : <ProgressTop room={room} />}
+      {phase === 'NOT_STARTED' ? (
+        <RecruitingView room={room} />
+      ) : (
+        <>
+          <ProgressTop room={room} />
+          <RoomTabs room={room} />
+          {room.demoAvailable && <DemoBox />}
+        </>
+      )}
       {phase === 'AWAITING_JUDGEMENT' && <JudgeLockOverlay room={room} />}
       {popup && popup.recordId !== closedRecordId && (
         <JudgedPopup roomName={room.name} popup={popup} onClosed={() => setClosedRecordId(popup.recordId)} />
