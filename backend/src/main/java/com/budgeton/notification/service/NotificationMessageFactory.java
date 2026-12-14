@@ -224,15 +224,23 @@ public class NotificationMessageFactory {
 	/**
 	 * 방 소멸. 참여자가 나가거나 탈퇴해서 사라졌으면 leftCause=true, 아무도 참여하지 않아 사라졌으면 false(BT-03).
 	 * roomId는 방이 지워질 수 있어 null로 보낼 수 있다(알림에는 값만 남고 이동 대상은 NONE).
+	 * 이번 기간의 '방 소멸' 기록이 남는 경우에 쓴다. 남지 않으면 recorded를 받는 메서드를 쓴다.
 	 */
 	public NotificationEvent roomDissolved(List<Long> userIds, Long roomId, Long roundId, String roomName,
 			boolean leftCause) {
+		return roomDissolved(userIds, roomId, roundId, roomName, leftCause, true);
+	}
+
+	/** 방 소멸. 시작 전에 사라져 이번 기간 기록이 남지 않으면 recorded=false(상세에서 기록 안내를 뺀다). */
+	public NotificationEvent roomDissolved(List<Long> userIds, Long roomId, Long roundId, String roomName,
+			boolean leftCause, boolean recorded) {
 		String body = leftCause ? "참여자가 나가서 " + name(roomName) + " 방이 사라졌어요"
 				: "참여자가 없어 " + name(roomName) + " 방이 사라졌어요";
 		return new NotificationEvent(userIds, NotificationType.ROOM_DISSOLVED,
 				"방 소멸",
 				body(body),
-				detail(body + ". 이번 기간은 기록에 '방 소멸'로 남고, 지난 기간 결과와 AI 리포트는 기록에서 계속 볼 수 있어요."),
+				detail(body + (recorded ? ". 이번 기간은 기록에 '방 소멸'로 남고, " : ". ")
+						+ "지난 기간 결과와 AI 리포트는 기록에서 계속 볼 수 있어요."),
 				roomId, roundId, null, null);
 	}
 
