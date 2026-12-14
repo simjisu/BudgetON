@@ -3,6 +3,7 @@ package com.budgeton.room.controller;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,13 +14,17 @@ import com.budgeton.room.entity.RoomMember;
 import com.budgeton.room.entity.RoomType;
 import com.budgeton.room.repository.RoomMemberRepository;
 import com.budgeton.room.repository.RoomRepository;
+import com.budgeton.round.entity.LimitMode;
+import com.budgeton.round.entity.MemberLimit;
 import com.budgeton.round.entity.Round;
+import com.budgeton.round.repository.MemberLimitRepository;
 import com.budgeton.round.repository.RoundRepository;
 import com.budgeton.user.entity.User;
 import com.budgeton.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +60,9 @@ class RoomControllerTest {
 
 	@Autowired
 	RoundRepository roundRepository;
+
+	@Autowired
+	MemberLimitRepository memberLimitRepository;
 
 	@Autowired
 	Clock clock;
@@ -152,6 +160,32 @@ class RoomControllerTest {
 				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));
 	}
 
+	// ---- ROM-03 방 화면
+
+	@Test
+	void 참여_중인_방_화면을_200으로_돌려준다() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.minusDays(5), "ZZ0010");
+		Round round = roundRepository.findCurrentByRoomId(room.getId()).orElseThrow();
+		RoomMember member = roomMemberRepository.findActive(room.getId(), me.getId()).orElseThrow();
+		memberLimitRepository.save(MemberLimit.create(round, member, LimitMode.FIXED, null, null, 300000L, Map.of()));
+
+		mockMvc.perform(get("/api/rooms/{roomId}", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.roomId").value(room.getId()))
+				.andExpect(jsonPath("$.data.round.phase").value("IN_PROGRESS"))
+				.andExpect(jsonPath("$.data.members[0].me").value(true))
+				.andExpect(jsonPath("$.data.myLimit.limitAmount").value(300000))
+				.andExpect(jsonPath("$.data.judgedPopup").isEmpty());
+	}
+
+	@Test
+	void 참여하지_않은_방_화면은_404_ROOM_NOT_FOUND() throws Exception {
+		mockMvc.perform(get("/api/rooms/{roomId}", -1L).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"))
+				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));
+	}
+
 	// ---- ROM-04 초대 코드·링크
 
 	/** 내가 참여한 방. 시작일이 startDate인 1회차를 만든다. */
@@ -214,6 +248,30 @@ class RoomControllerTest {
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"))
 				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));
+	}
+
+	// ---- ROM-05 방장 양도
+
+	@Test
+	void 방장을_넘기면_204() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.minusDays(5), "ZZ0020");
+		User friend = userRepository.save(User.create("test-sub-room-api-friend", "room-api-friend@test.invalid",
+				"친구", null, "00000000072", OffsetDateTime.now(clock)));
+		RoomMember target = roomMemberRepository.save(RoomMember.join(room, friend, false, OffsetDateTime.now(clock)));
+
+		mockMvc.perform(put("/api/rooms/{roomId}/owner", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"memberId\":" + target.getId() + "}"))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void 넘겨받을_사람이_없으면_400_INVALID_INPUT() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.minusDays(5), "ZZ0021");
+
+		mockMvc.perform(put("/api/rooms/{roomId}/owner", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN)
+				.contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
 	}
 
 }
