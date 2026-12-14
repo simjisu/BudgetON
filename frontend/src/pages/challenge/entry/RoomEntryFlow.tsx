@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { getHome, homeQueryKey } from '../../../api/homeApi'
-import { createRoom, joinRoom, previewByRoom } from '../../../api/roomApi'
+import { createRoom, joinRoom, myRoomsQueryKey, previewByRoom } from '../../../api/roomApi'
 import { useToast } from '../../../components/toast/toastContext'
 import type { JoinPreview } from '../../../types/room'
 import { INCOME_TOP } from '../public/searchQuery'
@@ -63,6 +63,7 @@ export default function RoomEntryFlow({ start, onClose, onFinish }: RoomEntryFlo
   const finish = (roomId: number, message: string) => {
     void queryClient.invalidateQueries({ queryKey: ['publicRooms'] })
     void queryClient.invalidateQueries({ queryKey: homeQueryKey })
+    void queryClient.invalidateQueries({ queryKey: myRoomsQueryKey })
     // 공개방 참여 확인을 방 화면(/rooms/{roomId})에서 띄웠으면 그 화면을 다시 불러온다.
     void queryClient.invalidateQueries({ queryKey: ['room', roomId] })
     const done = onFinish ?? onClose
