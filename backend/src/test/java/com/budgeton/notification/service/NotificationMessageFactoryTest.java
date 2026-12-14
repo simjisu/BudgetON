@@ -168,6 +168,24 @@ class NotificationMessageFactoryTest {
 	}
 
 	@Test
+	void 시작_전에_사라진_방의_알림은_결과_기록_구절만_뺀다() {
+		NotificationEvent before = factory.roomDissolved(to, 7L, 8L, "방", true, false);
+		assertThat(before.type()).isEqualTo(NotificationType.ROOM_DISSOLVED);
+		assertThat(before.title()).isEqualTo("방 소멸");
+		assertThat(before.body()).isEqualTo("참여자가 나가서 방 방이 사라졌어요");
+		assertThat(before.detail())
+				.isEqualTo("참여자가 나가서 방 방이 사라졌어요. 지난 기간 결과와 AI 리포트는 기록에서 계속 볼 수 있어요.");
+		assertThat(before.roomId()).isEqualTo(7L);
+		assertThat(before.roundId()).isEqualTo(8L);
+
+		// 기존 5개 인자는 기록이 남는 것으로 본다
+		assertThat(factory.roomDissolved(to, 7L, 8L, "방", true))
+				.isEqualTo(factory.roomDissolved(to, 7L, 8L, "방", true, true));
+		assertThat(factory.roomDissolved(to, 7L, 8L, "방", false))
+				.isEqualTo(factory.roomDissolved(to, 7L, 8L, "방", false, true));
+	}
+
+	@Test
 	void 방_소식_알림_문구() {
 		NotificationEvent invite = factory.roomExpiring(to, 7L, 8L, "방", LocalDate.of(2026, 12, 20), true);
 		assertThat(invite.type()).isEqualTo(NotificationType.ROOM_EXPIRING);
