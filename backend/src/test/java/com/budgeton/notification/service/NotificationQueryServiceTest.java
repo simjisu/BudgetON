@@ -3,6 +3,8 @@ package com.budgeton.notification.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.budgeton.ai.entity.AiReport;
+import com.budgeton.ai.repository.AiReportRepository;
 import com.budgeton.common.dto.PageResponseDto;
 import com.budgeton.common.enums.NotificationTarget;
 import com.budgeton.common.exception.BusinessException;
@@ -42,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 // NTF-01~04. 알림은 시험에서 직접 만들어 넣는다. 로컬 DB가 켜져 있어야 하고, 저장한 내용은 시험이 끝나면 되돌린다.
 @SpringBootTest
@@ -68,6 +71,9 @@ class NotificationQueryServiceTest {
 
 	@Autowired
 	RoundResultRepository roundResultRepository;
+
+	@Autowired
+	AiReportRepository aiReportRepository;
 
 	@Autowired
 	VoteRepository voteRepository;
@@ -137,6 +143,21 @@ class NotificationQueryServiceTest {
 		RoomMember member = roomMemberRepository.findActive(round.getRoom().getId(), me.getId()).orElseThrow();
 		return roundResultRepository.save(RoundResult.judged(round, member, ResultType.SUCCESS, 300_000L,
 				100_000L, new BigDecimal("33.33"), now)).getId();
+	}
+
+	/** 만드는 중(MAKING)인 리포트 */
+	AiReport report(Long resultId) {
+		return aiReportRepository.save(AiReport.making(roundResultRepository.findById(resultId).orElseThrow(), me));
+	}
+
+	AiReport doneReport(Long resultId) {
+		AiReport report = report(resultId);
+		report.complete(JsonMapper.shared().readTree("{}"), "test-model", now);
+		return report;
+	}
+
+	Notification notifyReport(Round round, Long resultId) {
+		return notify(me, NotificationType.REPORT, round.getRoom().getId(), round.getId(), null, resultId);
 	}
 
 	Vote vote(Round round) {
@@ -281,20 +302,67 @@ class NotificationQueryServiceTest {
 	}
 
 	@Test
-	void 리포트_알림은_결과_ID가_있으면_리포트로_없으면_이동하지_않는다() {
+	void 리포트_알림은_결과_ID가_없으면_이동하지_않는다() {
+		Round round = joinedRound(today);
+
+		assertThat(target(notifyReport(round, null))).isEqualTo(NotificationTarget.NONE);
+	}
+
+	@Test
+	void 리포트_알림은_리포트가_완료면_리포트로_간다() {
 		Round round = joinedRound(today);
 		Long resultId = resultId(round);
+		doneReport(resultId);
 
-		assertThat(target(notify(me, NotificationType.REPORT, round.getRoom().getId(), round.getId(), null,
-				resultId))).isEqualTo(NotificationTarget.REPORT);
-		assertThat(target(notify(me, NotificationType.REPORT, round.getRoom().getId(), round.getId(), null,
-				null))).isEqualTo(NotificationTarget.NONE);
+		assertThat(target(notifyReport(round, resultId))).isEqualTo(NotificationTarget.REPORT);
+	}
+
+	@Test
+	void 리포트_알림은_만드는_중이거나_실패면_결과로_간다() {
+		Round round = joinedRound(today);
+		Long resultId = resultId(round);
+		Long reportId = report(resultId).getId();
+		Notification notification = notifyReport(round, resultId);
+
+		assertThat(target(notification)).isEqualTo(NotificationTarget.RESULT);
+
+		aiReportRepository.findById(reportId).orElseThrow().fail();
+		assertThat(target(notification)).isEqualTo(NotificationTarget.RESULT);
+	}
+
+	@Test
+	void 리포트_알림은_리포트가_없으면_결과로_간다() {
+		Round round = joinedRound(today);
+
+		assertThat(target(notifyReport(round, resultId(round)))).isEqualTo(NotificationTarget.RESULT);
+	}
+
+	@Test
+	void 리포트_알림이_여러_개면_각자의_리포트_상태로_정한다() {
+		Round doneRound = joinedRound(today);
+		Round failedRound = joinedRound(today);
+		Round noReportRound = joinedRound(today);
+		Long doneResultId = resultId(doneRound);
+		Long failedResultId = resultId(failedRound);
+		doneReport(doneResultId);
+		report(failedResultId).fail();
+		notifyReport(doneRound, doneResultId);
+		notifyReport(failedRound, failedResultId);
+		notifyReport(noReportRound, resultId(noReportRound));
+		entityManager.flush();
+		entityManager.clear();
+
+		// 최신순이라 만든 순서의 반대로 나온다
+		assertThat(notificationQueryService.list(me.getId(), null, 0, 20).items())
+				.extracting(NotificationResponseDto::target)
+				.containsExactly(NotificationTarget.RESULT, NotificationTarget.RESULT, NotificationTarget.REPORT);
 	}
 
 	@Test
 	void 결과와_리포트_알림은_방이_사라져도_그대로_간다() {
 		Round round = joinedRound(today);
 		Long resultId = resultId(round);
+		doneReport(resultId);
 		Notification result = notify(me, NotificationType.RESULT, round.getRoom().getId(), round.getId(), null,
 				resultId);
 		Notification report = notify(me, NotificationType.REPORT, round.getRoom().getId(), round.getId(), null,
