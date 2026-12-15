@@ -1,5 +1,7 @@
 package com.budgeton.notification.service;
 
+import com.budgeton.ai.entity.ReportStatus;
+import com.budgeton.ai.repository.AiReportRepository;
 import com.budgeton.common.dto.PageResponseDto;
 import com.budgeton.common.enums.NotificationTarget;
 import com.budgeton.common.exception.BusinessException;
@@ -45,17 +47,20 @@ public class NotificationQueryService {
 	private final RoomMemberRepository roomMemberRepository;
 	private final RoundRepository roundRepository;
 	private final VoteRepository voteRepository;
+	private final AiReportRepository aiReportRepository;
 	private final RoundCalendar roundCalendar;
 	private final Clock clock;
 
 	public NotificationQueryService(NotificationRepository notificationRepository, RoomRepository roomRepository,
 			RoomMemberRepository roomMemberRepository, RoundRepository roundRepository,
-			VoteRepository voteRepository, RoundCalendar roundCalendar, Clock clock) {
+			VoteRepository voteRepository, AiReportRepository aiReportRepository, RoundCalendar roundCalendar,
+			Clock clock) {
 		this.notificationRepository = notificationRepository;
 		this.roomRepository = roomRepository;
 		this.roomMemberRepository = roomMemberRepository;
 		this.roundRepository = roundRepository;
 		this.voteRepository = voteRepository;
+		this.aiReportRepository = aiReportRepository;
 		this.roundCalendar = roundCalendar;
 		this.clock = clock;
 	}
@@ -95,7 +100,7 @@ public class NotificationQueryService {
 		notificationRepository.markAllRead(userId);
 	}
 
-	/** 한 페이지의 이동 대상 계산에 필요한 방·회차·투표를 한 번에 읽는다(알림마다 따로 읽지 않게). */
+	/** 한 페이지의 이동 대상 계산에 필요한 방·회차·투표·리포트를 한 번에 읽는다(알림마다 따로 읽지 않게). */
 	private TargetContext loadContext(Long userId, List<Notification> notifications) {
 		Set<Long> myRoomIds = roomMemberRepository.findActiveByUserId(userId).stream()
 				.map(RoomMember::getRoom)
@@ -109,7 +114,12 @@ public class NotificationQueryService {
 		Map<Long, Round> rounds = byId(roundRepository.findAllById(ids(notifications.stream()
 				.filter(n -> n.getType() == NotificationType.LIMIT_RENEW).toList(), Notification::getRoundId)),
 				Round::getId);
-		return new TargetContext(myRoomIds, rooms, votes, rounds, OffsetDateTime.now(clock));
+		Set<Long> doneReportResultIds = aiReportRepository.findByResultIdIn(ids(notifications.stream()
+				.filter(n -> n.getType() == NotificationType.REPORT).toList(), Notification::getResultId)).stream()
+				.filter(report -> report.getStatus() == ReportStatus.DONE)
+				.map(report -> report.getResult().getId())
+				.collect(Collectors.toSet());
+		return new TargetContext(myRoomIds, rooms, votes, rounds, doneReportResultIds, OffsetDateTime.now(clock));
 	}
 
 	private static Set<Long> ids(Collection<Notification> notifications, Function<Notification, Long> getter) {
@@ -126,14 +136,16 @@ public class NotificationQueryService {
 		private final Map<Long, Room> rooms;
 		private final Map<Long, Vote> votes;
 		private final Map<Long, Round> rounds;
+		private final Set<Long> doneReportResultIds;
 		private final OffsetDateTime now;
 
 		TargetContext(Set<Long> myRoomIds, Map<Long, Room> rooms, Map<Long, Vote> votes, Map<Long, Round> rounds,
-				OffsetDateTime now) {
+				Set<Long> doneReportResultIds, OffsetDateTime now) {
 			this.myRoomIds = myRoomIds;
 			this.rooms = rooms;
 			this.votes = votes;
 			this.rounds = rounds;
+			this.doneReportResultIds = doneReportResultIds;
 			this.now = now;
 		}
 
@@ -154,8 +166,7 @@ public class NotificationQueryService {
 				return notification.getResultId() == null ? NotificationTarget.NONE : NotificationTarget.RESULT;
 			}
 			if (type == NotificationType.REPORT) {
-				// AiReport 준비 뒤 연결: ai_reports.status가 DONE이면 REPORT, 그 밖에는 RESULT로 바꾼다.
-				return notification.getResultId() == null ? NotificationTarget.NONE : NotificationTarget.REPORT;
+				return reportTarget(notification);
 			}
 			// 그 밖의 종류는 방이 사라졌거나 내가 나갔으면 이동하지 않는다.
 			if (notification.getRoomId() == null || !myRoomIds.contains(notification.getRoomId())) {
@@ -166,6 +177,15 @@ public class NotificationQueryService {
 				case LIMIT_RENEW -> limitRenewTarget(notification);
 				default -> NotificationTarget.ROOM;
 			};
+		}
+
+		/** 리포트가 완료됐으면 리포트, 만드는 중·실패·없음이면 결과 화면 */
+		private NotificationTarget reportTarget(Notification notification) {
+			if (notification.getResultId() == null) {
+				return NotificationTarget.NONE;
+			}
+			return doneReportResultIds.contains(notification.getResultId())
+					? NotificationTarget.REPORT : NotificationTarget.RESULT;
 		}
 
 		/** 투표가 아직 진행 중이면 투표함, 끝났으면 방 화면 */
