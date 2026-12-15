@@ -82,7 +82,7 @@ export default function ExpenseFormModal({ writableFrom, writableTo, expense, in
         <div>
           <span className={LABEL}>구분</span>
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" aria-pressed="true" disabled className={`${CHIP} ${CHIP_ON} cursor-default`}>
+            <button type="button" aria-pressed="true" disabled className={`${CHIP_ON} cursor-default`}>
               지출
             </button>
           </div>
@@ -109,7 +109,7 @@ export default function ExpenseFormModal({ writableFrom, writableTo, expense, in
                 key={c}
                 type="button"
                 aria-pressed={c === category}
-                className={`${CHIP} ${c === category ? CHIP_ON : ''}`}
+                className={c === category ? CHIP_ON : CHIP}
                 onClick={() => setCategory(c)}
               >
                 {CATEGORY_LABEL[c]}

@@ -7,7 +7,7 @@ import { useMe } from '../../api/userApi'
 import { useToast } from '../../components/toast/toastContext'
 import type { MeResponse } from '../../types/user'
 import ErrorPage from '../status/ErrorPage'
-import { BTN, BTN_SM, CHIP, ERR, GHOST, INPUT, LABEL, PRIMARY, SKELETON } from '../home/styles'
+import { BTN, BTN_SM, CHIP, ERR, GHOST, INPUT, INPUT_FIXED, LABEL, PRIMARY, SKELETON } from '../home/styles'
 import { Avatar, PageHead } from './SettingsParts'
 import { isExpired, RETRY, useGoLogin } from './settingsShared'
 
@@ -124,7 +124,7 @@ function ProfileForm({ me }: { me: MeResponse }) {
       </Field>
       <div>
         <span className={LABEL}>아이디 (이메일)</span>
-        <div className={`${INPUT} flex items-center bg-sunk text-muted`}>{me.email}</div>
+        <div className={INPUT_FIXED}>{me.email}</div>
         <div className="mt-1.5 text-[12px] text-muted">아이디는 바꿀 수 없어요</div>
       </div>
       <Field id="pfPhone" label="전화번호" error={errors.phone} note="아이디 찾기에 쓰여요">

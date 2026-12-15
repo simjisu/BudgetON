@@ -7,20 +7,25 @@ export const BTN_SM = `${BTN_BASE} h-[34px] px-3.5 text-[13px]`
 export const PRIMARY = 'border-btn bg-btn text-btn-fg'
 export const GHOST = 'border-line bg-surface text-fg enabled:hover:bg-sunk'
 export const DANGER = 'border-danger bg-danger text-white'
-export const CHIP =
-  'inline-flex h-8 items-center gap-1.5 rounded-2xl border border-line bg-surface px-[13px] text-[13px] whitespace-nowrap'
-/** 고른 칩(.chip.on) */
-export const CHIP_ON = 'border-ink bg-ink text-surface'
+const CHIP_BASE = 'inline-flex h-8 items-center gap-1.5 rounded-2xl border px-[13px] text-[13px] whitespace-nowrap'
+export const CHIP = `${CHIP_BASE} border-line bg-surface`
+/** 고른 칩(.chip.on). CHIP과 함께 붙이지 말고 둘 중 하나만 쓴다 */
+export const CHIP_ON = `${CHIP_BASE} border-ink bg-ink text-surface`
 /** 내역 줄의 [수정]·[삭제] 같은 작은 칩 */
 export const CHIP_XS =
   'inline-flex h-[26px] flex-none items-center rounded-2xl border border-line bg-surface px-[9px] text-[12px] whitespace-nowrap'
-export const CARD = 'rounded-[18px] border border-line bg-surface p-[22px] shadow-card'
+const CARD_BASE = 'rounded-[18px] border border-line bg-surface shadow-card'
+export const CARD = `${CARD_BASE} p-[22px]`
+/** 빈 홈 안내 카드. 안쪽 여백만 24px */
+export const CARD_EMPTY = `${CARD_BASE} p-6`
 export const H2 = 'm-0 text-[17px] font-bold tracking-[-0.2px]'
 
 /** 팝업 입력란(.label·.input·.err) */
 export const LABEL = 'mb-1.5 block text-[12px] text-muted'
-export const INPUT =
-  'h-[42px] w-full rounded-[10px] border border-line bg-surface px-3 text-fg outline-none focus:border-accent disabled:bg-sunk'
+const INPUT_BASE = 'h-[42px] w-full rounded-[10px] border border-line px-3'
+export const INPUT = `${INPUT_BASE} bg-surface text-fg outline-none focus:border-accent disabled:bg-sunk`
+/** 바꿀 수 없는 값을 보여 주는 회색 칸 */
+export const INPUT_FIXED = `${INPUT_BASE} flex items-center bg-sunk text-muted`
 export const ERR = 'min-h-[1em] text-[13px] text-danger'
 
 const TAG_BASE = 'rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap'
