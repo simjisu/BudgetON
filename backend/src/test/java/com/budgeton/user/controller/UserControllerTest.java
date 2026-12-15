@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -156,6 +157,25 @@ class UserControllerTest {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("PHONE_DUPLICATED"))
 				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("phone"));
+	}
+
+	@Test
+	void 기본_이미지로_바꾸면_200과_사진_없는_내_정보를_돌려주고_다시_불러도_200() throws Exception {
+		me.changeProfileImage("profiles/" + me.getId() + "/abc.jpg");
+
+		for (int i = 0; i < 2; i++) {
+			mockMvc.perform(delete("/api/users/me/profile-image").header(HttpHeaders.AUTHORIZATION, "Bearer me-api"))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.data.userId").value(me.getId()))
+					.andExpect(jsonPath("$.data.profileImageUrl").isEmpty());
+		}
+	}
+
+	@Test
+	void 기본_이미지도_토큰이_없으면_401_UNAUTHORIZED() throws Exception {
+		mockMvc.perform(delete("/api/users/me/profile-image"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
 	}
 
 	@Test

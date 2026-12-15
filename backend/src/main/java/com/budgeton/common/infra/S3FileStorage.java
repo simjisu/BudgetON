@@ -3,6 +3,8 @@ package com.budgeton.common.infra;
 import com.budgeton.common.config.AwsProperties;
 import java.time.Duration;
 import org.springframework.stereotype.Component;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
@@ -10,10 +12,12 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 @Component
 public class S3FileStorage implements FileStorage {
 
+	private final S3Client s3;
 	private final S3Presigner presigner;
 	private final String bucket;
 
-	public S3FileStorage(S3Presigner presigner, AwsProperties aws) {
+	public S3FileStorage(S3Client s3, S3Presigner presigner, AwsProperties aws) {
+		this.s3 = s3;
 		this.presigner = presigner;
 		this.bucket = aws.s3Bucket();
 	}
@@ -25,5 +29,10 @@ public class S3FileStorage implements FileStorage {
 				.getObjectRequest(get -> get.bucket(bucket).key(key))
 				.build();
 		return presigner.presignGetObject(request).url().toString();
+	}
+
+	@Override
+	public void delete(String key) {
+		s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
 	}
 }
