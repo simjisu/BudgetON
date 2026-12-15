@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../api/client'
-import { useUpdateProfile } from '../../api/settingApi'
+import { useResetProfileImage, useUpdateProfile } from '../../api/settingApi'
 import { useMe } from '../../api/userApi'
 import { useToast } from '../../components/toast/toastContext'
 import type { MeResponse } from '../../types/user'
@@ -50,6 +50,7 @@ function ProfileForm({ me }: { me: MeResponse }) {
   const navigate = useNavigate()
   const toast = useToast()
   const mutation = useUpdateProfile()
+  const resetImage = useResetProfileImage()
   const [nickname, setNickname] = useState(me.nickname ?? '')
   const [name, setName] = useState(me.name)
   const [phone, setPhone] = useState(me.phone)
@@ -74,6 +75,16 @@ function ProfileForm({ me }: { me: MeResponse }) {
     })
   }
 
+  /** 입력 중인 값은 그대로 두고 사진만 바꾼다 */
+  function toDefaultImage() {
+    resetImage.mutate(undefined, {
+      onSuccess: () => toast('기본 이미지로 바꿨어요 · 챌린지 방에도 바로 반영돼요'),
+      onError: (e) => {
+        if (!isExpired(e)) toast(RETRY)
+      },
+    })
+  }
+
   return (
     <div className="flex w-full max-w-[640px] flex-col gap-[18px] self-center rounded-[18px] border border-line bg-surface px-[34px] py-[30px] shadow-card">
       <div className="flex items-center gap-5">
@@ -85,8 +96,13 @@ function ProfileForm({ me }: { me: MeResponse }) {
             <button type="button" className={`${BTN_SM} ${GHOST}`}>
               사진 변경
             </button>
-            {/* TODO(USR-05, 심지수 담당): 기본 이미지로 바꾼다. 지금은 모양만 있고 눌러도 아무 일 없음 */}
-            <button type="button" className={`${BTN_SM} ${GHOST}`} disabled={me.profileImageUrl === null}>
+            {/* 저장과 겹치면 늦게 온 응답이 옛 사진을 되살려 보일 수 있어, 하나가 끝날 때까지 서로 막는다 */}
+            <button
+              type="button"
+              className={`${BTN_SM} ${GHOST}`}
+              disabled={me.profileImageUrl === null || busy || resetImage.isPending}
+              onClick={toDefaultImage}
+            >
               기본 이미지로
             </button>
           </div>
@@ -144,7 +160,7 @@ function ProfileForm({ me }: { me: MeResponse }) {
         <button type="button" className={`${BTN} ${GHOST} flex-1`} disabled={busy} onClick={() => navigate('/settings')}>
           취소
         </button>
-        <button type="button" className={`${BTN} ${PRIMARY} flex-1`} disabled={busy} onClick={save}>
+        <button type="button" className={`${BTN} ${PRIMARY} flex-1`} disabled={busy || resetImage.isPending} onClick={save}>
           {busy ? '저장하는 중…' : '저장'}
         </button>
       </div>
