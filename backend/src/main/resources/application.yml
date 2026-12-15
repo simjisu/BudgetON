@@ -40,3 +40,10 @@ budgeton:
     cognito-user-pool-id: ${BUDGETON_AWS_COGNITO_USER_POOL_ID:}
     cognito-client-id: ${BUDGETON_AWS_COGNITO_CLIENT_ID:}
     presign-duration: 1h
+  # 키는 Parameter Store(/budgeton/budgeton.gemini.api-key)가 같은 이름으로 덮어쓴다. 모델은 환경변수로 바꾼다.
+  gemini:
+    api-key: ${BUDGETON_GEMINI_API_KEY:}
+    model: gemini-3.8-flash
+    fallback-model: gemini-3.5-flash-lite
+    chat-timeout: 30s
+    report-timeout: 60s
