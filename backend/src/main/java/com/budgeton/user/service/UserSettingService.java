@@ -67,13 +67,18 @@ public class UserSettingService {
 		}
 	}
 
-	/** USR-06. 전체 알림이 꺼져 있는데 AI 경고 알림이 켜진 요청은 INVALID_INPUT(AT-13). */
+	/**
+	 * USR-06. 전체 알림이 꺼져 있는데 AI 경고 알림이 켜진 요청은 INVALID_INPUT(AT-13).
+	 * 두 값은 함께 지켜야 하는 DB 제약(ck_users_notify_ai_alert)이 있어, 동시에 온 요청이 옛값을 읽지 않게 회원 행을 잠근다.
+	 */
 	@Transactional
 	public MeResponseDto changeNotifySettings(Long userId, NotificationSettingRequestDto request) {
 		if (!request.notifyAllOn() && request.notifyAiAlert()) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
-		findUser(userId).changeNotifySettings(request.notifyAllOn(), request.notifyAiAlert());
+		userRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_REGISTERED))
+				.changeNotifySettings(request.notifyAllOn(), request.notifyAiAlert());
 		return userService.getMe(userId);
 	}
 
