@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import type { HomeResponse, RoomCard } from '../../types/home'
 import RoomEntryFlow, { type EntryStart } from '../challenge/entry/RoomEntryFlow'
 import { md, pctText, won } from './format'
-import { BTN, CARD, GHOST, PRIMARY, TAG, TAG_ACCENT, TAG_OK, TAG_WARN } from './styles'
+import { BTN, CARD, CARD_EMPTY, GHOST, PRIMARY, TAG, TAG_ACCENT, TAG_OK, TAG_WARN } from './styles'
 
 /** HOM-001 참여 중인 방 카드 줄 · 방이 없으면 HOM-002 빈 홈 안내 */
 export default function RoomCards({ home }: { home: HomeResponse }) {
@@ -159,7 +159,7 @@ function EmptyRooms() {
   // 방 만들기(CHL-102)·초대 코드 입력(CHL-104) 팝업
   const [entry, setEntry] = useState<EntryStart | null>(null)
   return (
-    <div className={`${CARD} flex flex-wrap items-center gap-2.5 p-6`}>
+    <div className={`${CARD_EMPTY} flex flex-wrap items-center gap-2.5`}>
       <div className="min-w-0 flex-1">
         <b className="text-[16px]">아직 참여 중인 챌린지가 없어요</b>
         <div className="text-[13px] text-muted">
