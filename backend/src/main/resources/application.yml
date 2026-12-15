@@ -20,6 +20,13 @@ spring:
     username: ${DB_USERNAME:budgeton}
     password: ${DB_PASSWORD}
 
+  # 프로필 사진(USR-04) 업로드 크기. 사진은 10MB(=10MiB) 이하, 요청 전체는 부가 데이터를 감안해 11MB까지 받는다.
+  # 이 한도를 넘으면 INVALID_IMAGE로 바뀐다(GlobalExceptionHandler). Nginx의 한도(deploy/nginx/default.conf)와 함께 바꾼다.
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
   jpa:
     # 테이블은 db/schema.sql이 만든다. JPA는 엔티티가 테이블과 맞는지만 확인한다.
     hibernate:

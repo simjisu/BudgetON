@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /** 모든 오류를 ApiResultDto 실패 형식으로 바꾼다. */
@@ -81,6 +82,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		String field = e instanceof MethodArgumentTypeMismatchException mismatch
 				? mismatch.getName() : e.getPropertyName();
 		return invalidInput(List.of(new FieldErrorDto(field, "형식이 올바르지 않습니다", "FORMAT")));
+	}
+
+	/** 업로드가 multipart 크기 한도(application.yml)를 넘었다. 업로드 API는 프로필 사진(USR-04)뿐이라 INVALID_IMAGE로 바꾼다. */
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		return ResponseEntity.status(ErrorCode.INVALID_IMAGE.getStatus())
+				.body(body(ErrorCode.INVALID_IMAGE, List.of(), null, null));
 	}
 
 	/** 위에서 따로 다루지 않은 Spring 기본 오류. 상태 코드는 그대로 두고, 맞는 오류 코드가 있을 때만 본문을 채운다. */
