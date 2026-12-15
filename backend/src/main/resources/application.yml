@@ -1,4 +1,10 @@
 spring:
+  # Parameter Store 라이브러리는 켜질 때 리전이 필요하다. AWS 설정이 없는 PC에서도 서버가 켜지게 기본값을 둔다.
+  # 값 읽기(spring.config.import)는 배포 서버에서만 환경변수로 켠다.
+  cloud:
+    aws:
+      region:
+        static: ${BUDGETON_AWS_REGION:us-east-1}
   application:
     name: budgeton
 
