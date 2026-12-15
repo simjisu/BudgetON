@@ -5,6 +5,7 @@ import LoginPage from '../pages/auth/LoginPage'
 import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
 import RoomPage from '../pages/challenge/room/RoomPage'
 import HomePage from '../pages/home/HomePage'
+import NotificationsPage from '../pages/notification/NotificationsPage'
 import ProfileEditPage from '../pages/settings/ProfileEditPage'
 import SettingsPage from '../pages/settings/SettingsPage'
 import NotFoundRoute from './NotFoundRoute'
@@ -36,7 +37,7 @@ const routes: RouteObject[] = [
           { path: '/', element: <HomePage /> },
           todo('/records', 'HIS-001~003', '기록'), // 탭은 ?tab=ledger|challenge|report
           todo('/ai', 'AIA-001', 'AI 도우미'),
-          todo('/notifications', 'NTF-001', '알림'),
+          { path: '/notifications', element: <NotificationsPage /> },
           { path: '/settings', element: <SettingsPage /> },
           { path: '/settings/profile', element: <ProfileEditPage /> },
           // 한지원
