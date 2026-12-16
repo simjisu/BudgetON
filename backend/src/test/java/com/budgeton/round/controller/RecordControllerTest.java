@@ -153,15 +153,19 @@ class RecordControllerTest {
 	// ---- REC-01
 
 	@Test
-	void 참여_중인_방은_시작_전이면_RECRUITING_시작_뒤와_판정_대기는_IN_PROGRESS이고_금액_자리는_비어_있다() throws Exception {
+	void 참여_중인_방은_시작_전부터_15일째까지_RECRUITING_16일째부터와_판정_대기는_IN_PROGRESS이고_금액_자리는_비어_있다()
+			throws Exception {
 		Round recruiting = joinedRoom("시작 전 방", today.plusDays(3));
-		joinedRoom("진행 방", today.minusDays(5));
+		joinedRoom("15일째 방", today.minusDays(14));
+		joinedRoom("16일째 방", today.minusDays(15));
 		joinedRoom("판정 대기 방", today.minusDays(30));
 
 		perform("/api/records/challenges")
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data[*].roomName").value(contains("시작 전 방", "진행 방", "판정 대기 방")))
-				.andExpect(jsonPath("$.data[*].status").value(contains("RECRUITING", "IN_PROGRESS", "IN_PROGRESS")))
+				.andExpect(jsonPath("$.data[*].roomName")
+						.value(contains("시작 전 방", "15일째 방", "16일째 방", "판정 대기 방")))
+				.andExpect(jsonPath("$.data[*].status")
+						.value(contains("RECRUITING", "RECRUITING", "IN_PROGRESS", "IN_PROGRESS")))
 				.andExpect(jsonPath("$.data[0].recordId").doesNotExist())
 				.andExpect(jsonPath("$.data[0].roundId").value(recruiting.getId()))
 				.andExpect(jsonPath("$.data[0].roundNo").value(1))
@@ -185,7 +189,7 @@ class RecordControllerTest {
 				.andExpect(jsonPath("$.data[*].roomName")
 						.value(contains("진행 방", "성공 방", "성공 방", "나간 방", "실패 방")))
 				.andExpect(jsonPath("$.data[*].status")
-						.value(contains("IN_PROGRESS", "IN_PROGRESS", "SUCCESS", "ABANDONED", "FAIL")))
+						.value(contains("RECRUITING", "RECRUITING", "SUCCESS", "ABANDONED", "FAIL")))
 				.andExpect(jsonPath("$.data[*].roundNo").value(contains(1, 2, 1, 1, 1)))
 				.andExpect(jsonPath("$.data[*].left").value(contains(false, false, false, true, true)))
 				.andExpect(jsonPath("$.data[2].recordId").value(success.getId()))
@@ -200,12 +204,12 @@ class RecordControllerTest {
 	@Test
 	void ONGOING은_모집_중과_진행_중만_보낸다() throws Exception {
 		joinedRoom("시작 전 방", today.plusDays(3));
-		joinedRoom("진행 방", today.minusDays(5));
+		joinedRoom("진행 방", today.minusDays(20));
 		result("성공 방", me, today.minusDays(40), ResultType.SUCCESS, 150_000, false);
 
 		perform("/api/records/challenges?status=ONGOING")
-				.andExpect(jsonPath("$.data[*].roomName").value(contains("시작 전 방", "진행 방", "성공 방")))
-				.andExpect(jsonPath("$.data[*].status").value(contains("RECRUITING", "IN_PROGRESS", "IN_PROGRESS")));
+				.andExpect(jsonPath("$.data[*].roomName").value(contains("시작 전 방", "성공 방", "진행 방")))
+				.andExpect(jsonPath("$.data[*].status").value(contains("RECRUITING", "RECRUITING", "IN_PROGRESS")));
 	}
 
 	@Test
