@@ -6,11 +6,13 @@ type ModalProps = {
   onClose: () => void
   /** 앞 단계로 돌아가기('← 이전'). 없으면 보이지 않는다. */
   onBack?: () => void
+  /** 제목 옆 표시(예: 투표함의 'n시간 남음') */
+  badge?: ReactNode
   children: ReactNode
 }
 
 /** 팝업 틀 (레퍼런스 HTML의 .scrim·.modal). Esc나 ✕로 닫는다. */
-export default function Modal({ title, onClose, onBack, children }: ModalProps) {
+export default function Modal({ title, onClose, onBack, badge, children }: ModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -36,6 +38,7 @@ export default function Modal({ title, onClose, onBack, children }: ModalProps) 
         )}
         <div className="flex items-center gap-2.5">
           <h3 className="m-0 text-[20px] tracking-[-0.3px]">{title}</h3>
+          {badge}
           <button
             type="button"
             aria-label="닫기"

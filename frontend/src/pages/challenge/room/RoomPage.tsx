@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { getRoomDetail } from '../../../api/roomApi'
 import ErrorPage from '../../status/ErrorPage'
@@ -12,6 +12,7 @@ import ProgressTop, { DemoBox } from './ProgressTop'
 import RecruitingView from './RecruitingView'
 import RoomHeader from './RoomHeader'
 import RoomTabs from './RoomTabs'
+import VoteModal from './VoteModal'
 
 const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사라진 방일 수도 있어요.'
 
@@ -21,6 +22,9 @@ export default function RoomPage() {
   const location = useLocation()
   const [joinedRoomId, setJoinedRoomId] = useState<number | null>(null)
   const [closedRecordId, setClosedRecordId] = useState<number | null>(null)
+  const [voteOpen, setVoteOpen] = useState(false)
+  const [autoOpenedRoomId, setAutoOpenedRoomId] = useState<number | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
   const roomId = Number(useParams().roomId)
   const validId = Number.isInteger(roomId) && roomId > 0
   const { data: room, error, refetch } = useQuery({
@@ -28,6 +32,23 @@ export default function RoomPage() {
     queryFn: () => getRoomDetail(roomId),
     enabled: validId,
   })
+
+  // 들어올 때 한 번: 내 표가 필요하거나(needsMyBallot) 알림에서 '?open=vote'로 왔으면 투표함을 연다.
+  // (effect 대신 그리는 중에 정한다 — React 문서 '이전 값과 비교해 state 바꾸기')
+  const fromLink = searchParams.get('open') === 'vote'
+  if (room && autoOpenedRoomId !== roomId) {
+    setAutoOpenedRoomId(roomId)
+    if (room.openVote && (room.needsMyBallot || fromLink)) setVoteOpen(true)
+  }
+  // 투표가 끝나 사라지면 닫힌 상태로 돌려 둔다(다음 투표가 저절로 열리지 않게)
+  if (voteOpen && room && !room.openVote) setVoteOpen(false)
+
+  // 연 뒤에는 주소에서 open을 지워 새로고침 때 다시 열리지 않게 한다.
+  useEffect(() => {
+    if (!room || !fromLink) return
+    searchParams.delete('open')
+    setSearchParams(searchParams, { replace: true })
+  }, [room, fromLink, searchParams, setSearchParams])
 
   const notFound = !validId || (error instanceof ApiError && error.code === 'ROOM_NOT_FOUND')
   if (notFound) {
@@ -62,13 +83,16 @@ export default function RoomPage() {
           <RecruitingView room={room} />
         ) : (
           <>
-            <ProgressTop room={room} />
+            <ProgressTop room={room} onOpenVoteBox={() => setVoteOpen(true)} />
             <RoomTabs room={room} />
             {room.demoAvailable && <DemoBox roundId={room.round.roundId} />}
           </>
         )}
       </div>
       {awaiting && <JudgeLockOverlay room={room} />}
+      {!awaiting && voteOpen && room.openVote && (
+        <VoteModal room={room} vote={room.openVote} onClose={() => setVoteOpen(false)} />
+      )}
       {popup && popup.recordId !== closedRecordId && (
         <JudgedPopup roomName={room.name} popup={popup} onClosed={() => setClosedRecordId(popup.recordId)} />
       )}

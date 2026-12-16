@@ -6,10 +6,8 @@ import DemoButton from './DemoButton'
 import { Avatar, BallotBoxIcon, Ring } from './parts'
 import { LEVEL, hoursUntil, pctText } from './roomText'
 
-// 투표함(CHL-107·108) 연결은 그 기능을 만들 때 한다.
-
 /** CHL-004 진행 중 위쪽: 기간·내 소진율, 참여자 상태, 내 한도, 투표함 */
-export default function ProgressTop({ room }: { room: RoomDetail }) {
+export default function ProgressTop({ room, onOpenVoteBox }: { room: RoomDetail; onOpenVoteBox: () => void }) {
   const { round, myLimit, openVote } = room
   const dayNo = round.dayNo ?? 0
   const progress = round.progressRate ?? 0
@@ -75,6 +73,7 @@ export default function ProgressTop({ room }: { room: RoomDetail }) {
       </div>
       <button
         type="button"
+        onClick={onOpenVoteBox}
         className="flex flex-[0_0_200px] flex-col items-center justify-center gap-1 rounded-[20px] border border-line bg-accent-soft p-3.5 shadow-card"
       >
         <BallotBoxIcon active={!!openVote} />
