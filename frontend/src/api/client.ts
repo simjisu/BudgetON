@@ -107,7 +107,9 @@ async function request<T>(method: string, path: string, body: unknown, options: 
   const headers: Record<string, string> = { Accept: 'application/json' }
   const token = await accessToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData(파일 올리기)는 Content-Type을 브라우저가 경계(boundary)까지 붙여 정하게 두고, 그대로 보낸다
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   const limit = options.timeout ?? DEFAULT_TIMEOUT
   const controller = new AbortController()
@@ -118,7 +120,7 @@ async function request<T>(method: string, path: string, body: unknown, options: 
     const response = await fetch(buildUrl(path, options.query), {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal: controller.signal,
     })
     status = response.status

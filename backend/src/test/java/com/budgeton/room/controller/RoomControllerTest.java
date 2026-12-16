@@ -1,6 +1,7 @@
 package com.budgeton.room.controller;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -282,6 +283,23 @@ class RoomControllerTest {
 				.contentType(MediaType.APPLICATION_JSON).content("{}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+	}
+
+	// ---- ROM-06 나가기
+
+	@Test
+	void 시작_전_방을_나가면_204() throws Exception {
+		Room room = joinedRoom(RoomType.INVITE, today.plusDays(3), "ZZ0030");
+
+		mockMvc.perform(delete("/api/rooms/{roomId}/members/me", room.getId()).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isNoContent());
+	}
+
+	@Test
+	void 참여하지_않은_방을_나가면_404_ROOM_NOT_FOUND() throws Exception {
+		mockMvc.perform(delete("/api/rooms/{roomId}/members/me", -1L).header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error.code").value("ROOM_NOT_FOUND"));
 	}
 
 }

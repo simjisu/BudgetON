@@ -1,7 +1,11 @@
 import { useNavigate } from 'react-router'
 import { CATEGORY_LABEL, type Expense, type ExpenseCalendar, type ExpensePage } from '../../types/expense'
+import type { RecordsState } from '../history/recordsState'
 import { addDays, addMonths, DOW, md, parseYmd, short, won } from './format'
 import { BTN_SM, CARD, CHIP, CHIP_XS, GHOST, H2, PRIMARY, SKELETON } from './styles'
+
+/** 기록 화면에 '← 홈'을 보인다 */
+const FROM_HOME: RecordsState = { from: 'home' }
 
 type Props = {
   calendar: ExpenseCalendar
@@ -114,7 +118,7 @@ export default function ExpenseCalendarCard({
               ? `기록·수정은 지난달부터 다음 달까지 (${range}) 할 수 있어요`
               : `이 날짜는 확인만 할 수 있어요 · 기록·수정은 ${range}만`}
           </div>
-          <button type="button" className={`${BTN_SM} ${GHOST}`} onClick={() => navigate('/records?tab=ledger')}>
+          <button type="button" className={`${BTN_SM} ${GHOST}`} onClick={() => navigate('/records?tab=ledger', { state: FROM_HOME })}>
             이전 기록 조회 →
           </button>
         </div>

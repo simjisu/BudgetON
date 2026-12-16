@@ -2,6 +2,7 @@ package com.budgeton.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.budgeton.user.dto.AiConsentRequestDto;
 import com.budgeton.user.dto.MeResponseDto;
 import com.budgeton.user.dto.NotificationSettingRequestDto;
 import com.budgeton.user.entity.User;
@@ -24,7 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// USR-06. 같은 회원의 요청 두 개를 서로 다른 연결로 동시에 보낸다. 로컬 DB가 필요하고,
+// USR-06·07. 같은 회원의 요청 두 개를 서로 다른 연결로 동시에 보낸다. 로컬 DB가 필요하고,
 // 다른 연결에서 보이도록 회원을 실제로 저장(커밋)하므로 @Transactional을 붙이지 않고 시험이 끝나면 지운다.
 @SpringBootTest
 @Timeout(60)
@@ -70,6 +71,32 @@ class UserSettingServiceLockTest {
 				new NotificationSettingRequestDto(notifyAll, notifyAiAlert)));
 	}
 
+	Future<MeResponseDto> sendConsent(boolean consent) {
+		return threads.submit(() -> userSettingService.changeAiConsent(userId, new AiConsentRequestDto(consent)));
+	}
+
+	/**
+	 * 회원 행을 잡아 둔 채 first를 보내 줄 세우고, 그 뒤에 second를 보낸 다음 놓는다. 그래서 늘 first, second 순서로 처리된다.
+	 * 둘 다 성공해 각자 보낸 값을 응답받는지 확인하고, DB에 남은 회원을 돌려준다.
+	 */
+	User overlapConsent(boolean first, boolean second) throws Exception {
+		TransactionTemplate holder = new TransactionTemplate(transactionManager);
+		List<Future<MeResponseDto>> requests = holder.execute(status -> {
+			userRepository.findByIdForUpdate(userId).orElseThrow();
+			int pid = jdbcTemplate.queryForObject("select pg_backend_pid()", Integer.class);
+			Future<MeResponseDto> firstRequest = sendConsent(first);
+			assertThat(waitUntilBlocked(pid, 1)).isTrue();
+			Future<MeResponseDto> secondRequest = sendConsent(second);
+			// 잠그지 않는 코드에서는 기다리지 않고 끝날 수 있다. 그때는 DB에 남은 값으로 걸러지므로 여기서 실패시키지 않는다.
+			waitUntilBlocked(pid, 2);
+			return List.of(firstRequest, secondRequest);
+		});
+
+		assertThat(requests.get(0).get(10, TimeUnit.SECONDS).aiConsent()).isEqualTo(first);
+		assertThat(requests.get(1).get(10, TimeUnit.SECONDS).aiConsent()).isEqualTo(second);
+		return userRepository.findById(userId).orElseThrow();
+	}
+
 	/** 회원 행을 잡고 있는 연결(lockerPid) 때문에 기다리는 연결이 count개가 될 때까지 본다(먼저 온 요청 뒤에 줄 선 것도 센다). */
 	boolean waitUntilBlocked(int lockerPid, int count) {
 		for (int i = 0; i < 200; i++) {
@@ -112,5 +139,24 @@ class UserSettingServiceLockTest {
 		// 나중에 처리된 요청의 값이 남는다. 어느 쪽이 나중이든 두 값은 같다(둘 다 꺼짐 또는 둘 다 켜짐).
 		User saved = userRepository.findById(userId).orElseThrow();
 		assertThat(saved.isNotifyAiAlert()).isEqualTo(saved.isNotifyAll());
+	}
+
+	@Test
+	void AI_분석_동의_켜기_뒤에_끄기가_겹치면_꺼짐이_남고_동의_시각은_지워지지_않는다() throws Exception {
+		User saved = overlapConsent(true, false);
+
+		assertThat(saved.isAiConsent()).isFalse();
+		assertThat(saved.getAiConsentAt()).isNotNull();
+	}
+
+	@Test
+	void AI_분석_동의_끄기_뒤에_켜기가_겹치면_켜짐이_남고_동의_시각이_새로_기록된다() throws Exception {
+		userSettingService.changeAiConsent(userId, new AiConsentRequestDto(true));
+		OffsetDateTime firstConsentAt = userRepository.findById(userId).orElseThrow().getAiConsentAt();
+
+		User saved = overlapConsent(false, true);
+
+		assertThat(saved.isAiConsent()).isTrue();
+		assertThat(saved.getAiConsentAt()).isAfter(firstConsentAt);
 	}
 }

@@ -82,10 +82,15 @@ public class UserSettingService {
 		return userService.getMe(userId);
 	}
 
-	/** USR-07. 켜면 동의 시각을 지금으로 기록한다. */
+	/**
+	 * USR-07. 켜면 동의 시각을 지금으로 기록한다.
+	 * 바뀐 칸만 저장하므로(@DynamicUpdate), 동시에 온 요청이 옛값을 읽어 나중 값이 빠지지 않게 회원 행을 잠근다.
+	 */
 	@Transactional
 	public MeResponseDto changeAiConsent(Long userId, AiConsentRequestDto request) {
-		findUser(userId).changeAiConsent(request.consent(), OffsetDateTime.now(clock));
+		userRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_REGISTERED))
+				.changeAiConsent(request.consent(), OffsetDateTime.now(clock));
 		return userService.getMe(userId);
 	}
 

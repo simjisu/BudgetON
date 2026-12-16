@@ -1,12 +1,12 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Navigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { getNotifications, notificationKeys, useMarkAllRead, useMarkRead } from '../../api/notificationApi'
 import { useMe } from '../../api/userApi'
 import { useToast } from '../../components/toast/toastContext'
 import type { AppNotification, NotificationGroup } from '../../types/notification'
 import type { LoginState } from '../auth/loginState'
-import { BTN_SM, CARD, CHIP, GHOST, SKELETON } from '../home/styles'
+import { BTN, BTN_SM, CARD, CHIP, GHOST, PRIMARY, SKELETON } from '../home/styles'
 import { isExpired, RETRY } from '../settings/settingsShared'
 import ErrorPage from '../status/ErrorPage'
 import NotificationDetailModal from './NotificationDetailModal'
@@ -23,12 +23,16 @@ const FILTERS: { group?: NotificationGroup; label: string }[] = [
 /** 고른 필터. CHIP의 흰 배경·테두리보다 앞서도록 !를 붙인다 */
 const FILTER_ON = 'border-ink! bg-ink! text-surface'
 
+/** 로그인하면 알림함으로 돌아온다 */
 const LOGIN_STATE: LoginState = { from: '/notifications' }
 
-/** NTF-001 알림함 (/notifications) */
+/** NTF-001 알림함 (/notifications, 로그인 전·후) */
 export default function NotificationsPage() {
+  const navigate = useNavigate()
   const toast = useToast()
   const me = useMe()
+  // 로그인 여부를 확인하는 동안(undefined)은 로그인 전으로 보지 않는다
+  const guest = me.data === null
   const [group, setGroup] = useState<NotificationGroup | undefined>(undefined)
   const [detail, setDetail] = useState<AppNotification | null>(null)
   const list = useInfiniteQuery({
@@ -55,10 +59,8 @@ export default function NotificationsPage() {
     return () => observer.disconnect()
   }, [canLoadMore, fetchNextPage])
 
-  // 로그인 전 둘러보기(SYS-009)가 생기기 전까지는 로그인 화면으로 보낸다
-  if (me.data === null) return <Navigate to="/login" replace state={LOGIN_STATE} />
   if (me.isError) return <ErrorPage onRetry={() => void me.refetch()} />
-  if (list.isError && !list.data) return <ErrorPage onRetry={() => void list.refetch()} />
+  if (!guest && list.isError && !list.data) return <ErrorPage onRetry={() => void list.refetch()} />
 
   // 스크롤하는 사이 새 알림이 오면 다음 쪽에 같은 알림이 또 올 수 있어 ID로 한 번만 남긴다
   const items = [
@@ -76,15 +78,17 @@ export default function NotificationsPage() {
         </div>
         <button
           type="button"
-          disabled={readAll.isPending}
-          onClick={() =>
+          disabled={guest || readAll.isPending}
+          onClick={() => {
+            // 로그인이 확인되기 전에 부르면 401이 와서 로그인 만료로 처리된다
+            if (!me.data) return
             readAll.mutate(undefined, {
               onSuccess: () => toast('모두 읽음으로 표시했어요'),
               onError: (e) => {
                 if (!isExpired(e)) toast(RETRY)
               },
             })
-          }
+          }}
           className={`${BTN_SM} ${GHOST} ml-auto`}
         >
           전체 읽음
@@ -96,6 +100,7 @@ export default function NotificationsPage() {
           <button
             key={filter.label}
             type="button"
+            disabled={guest}
             aria-pressed={group === filter.group}
             onClick={() => setGroup(filter.group)}
             className={`${CHIP} ${group === filter.group ? FILTER_ON : ''}`}
@@ -105,7 +110,21 @@ export default function NotificationsPage() {
         ))}
       </div>
 
-      {list.data ? (
+      {guest ? (
+        <div className={CARD}>
+          <div className="flex flex-col items-center gap-4 px-2.5 py-[26px] text-center text-muted">
+            로그인하면 알림이 여기에 보여요
+            <div className="flex gap-2">
+              <button type="button" onClick={() => navigate('/login', { state: LOGIN_STATE })} className={`${BTN} ${PRIMARY}`}>
+                로그인
+              </button>
+              <button type="button" onClick={() => navigate('/signup')} className={`${BTN} ${GHOST}`}>
+                회원가입
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : list.data ? (
         <div className={CARD}>
           {items.map((n) => (
             <NotificationRow
@@ -125,7 +144,7 @@ export default function NotificationsPage() {
         <div className={`${SKELETON} h-[420px]`} />
       )}
 
-      {detail && <NotificationDetailModal notification={detail} onClose={() => setDetail(null)} />}
+      {!guest && detail && <NotificationDetailModal notification={detail} onClose={() => setDetail(null)} />}
     </>
   )
 }
