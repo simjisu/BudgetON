@@ -30,4 +30,11 @@ public interface RoundResultRepository extends JpaRepository<RoundResult, Long> 
 			+ " order by rd.startDate desc, r.id desc")
 	List<RoundResult> findRecentByUserId(@Param("userId") Long userId, Limit limit);
 
+	/** 만들어진(DONE) AI 리포트가 있는 내 결과를 회차 시작일 역순으로. 회차·방을 함께 읽는다(REC-02) */
+	@Query("select r from RoundResult r join fetch r.round rd join fetch rd.room where r.user.id = :userId"
+			+ " and exists (select a.id from AiReport a where a.result = r"
+			+ " and a.status = com.budgeton.ai.entity.ReportStatus.DONE)"
+			+ " order by rd.startDate desc, r.id desc")
+	List<RoundResult> findWithDoneReportByUserId(@Param("userId") Long userId);
+
 }

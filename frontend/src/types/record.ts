@@ -3,7 +3,10 @@
 /** 판정 대기는 IN_PROGRESS */
 export type RecordStatus = 'RECRUITING' | 'IN_PROGRESS' | 'SUCCESS' | 'FAIL' | 'ABANDONED' | 'DISSOLVED'
 
-/** ChallengeRecordDto. reportStatus(AI 리포트 상태)는 서버에 AI 리포트가 들어오면 더한다. */
+/** 04_코드값 ReportStatus(AI 리포트 상태) */
+export type ReportStatus = 'MAKING' | 'FAILED' | 'DONE'
+
+/** ChallengeRecordDto */
 export type ChallengeRecord = {
   /** 결과 ID(round_results.id). 진행 중·모집 중이면 null */
   recordId: number | null
@@ -20,4 +23,6 @@ export type ChallengeRecord = {
   burnRate: number | null
   /** 지금 참여하지 않는 방('나간 방') */
   left: boolean
+  /** AI 리포트 상태. 리포트가 없으면 null */
+  reportStatus: ReportStatus | null
 }

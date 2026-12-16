@@ -18,9 +18,7 @@ import com.budgeton.room.entity.RoomMember;
 import com.budgeton.room.entity.RoomTag;
 import com.budgeton.room.repository.RoomMemberRepository;
 import com.budgeton.round.calc.RoundCalendar;
-import com.budgeton.round.dto.ChallengeRecordDto;
 import com.budgeton.round.entity.MemberLimit;
-import com.budgeton.round.entity.RecordStatus;
 import com.budgeton.round.entity.Round;
 import com.budgeton.round.entity.RoundResult;
 import com.budgeton.round.repository.MemberLimitRepository;
@@ -28,6 +26,7 @@ import com.budgeton.round.repository.RoundRepository;
 import com.budgeton.round.repository.RoundResultRepository;
 import com.budgeton.round.service.BurnRateService;
 import com.budgeton.round.service.LimitService;
+import com.budgeton.round.service.ResultQueryService;
 import com.budgeton.vote.dto.VoteResponseDto;
 import com.budgeton.vote.repository.VoteRepository;
 import com.budgeton.vote.service.VoteService;
@@ -36,9 +35,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,6 +54,7 @@ public class RoomQueryService {
 	private final VoteRepository voteRepository;
 	private final BurnRateService burnRateService;
 	private final LimitService limitService;
+	private final ResultQueryService resultQueryService;
 	private final RoundCalendar roundCalendar;
 	private final BudgetOnProperties properties;
 	private final Clock clock;
@@ -66,7 +63,7 @@ public class RoomQueryService {
 			HomeQueryService homeQueryService, RoundRepository roundRepository,
 			MemberLimitRepository memberLimitRepository, RoundResultRepository roundResultRepository,
 			VoteRepository voteRepository, BurnRateService burnRateService, LimitService limitService,
-			RoundCalendar roundCalendar, BudgetOnProperties properties, Clock clock) {
+			ResultQueryService resultQueryService, RoundCalendar roundCalendar, BudgetOnProperties properties, Clock clock) {
 		this.roomAccessGuard = roomAccessGuard;
 		this.roomMemberRepository = roomMemberRepository;
 		this.homeQueryService = homeQueryService;
@@ -76,6 +73,7 @@ public class RoomQueryService {
 		this.voteRepository = voteRepository;
 		this.burnRateService = burnRateService;
 		this.limitService = limitService;
+		this.resultQueryService = resultQueryService;
 		this.roundCalendar = roundCalendar;
 		this.properties = properties;
 		this.clock = clock;
@@ -86,22 +84,8 @@ public class RoomQueryService {
 	 * 지난 챌린지는 내 결과 최근 4개(시작일 역순, 중도 포기·방 소멸 포함). left는 지금 그 방에 참여하지 않을 때 true.
 	 */
 	public MyRoomsResponseDto myRooms(Long userId) {
-		Set<Long> joinedRoomIds = roomMemberRepository.findActiveByUserId(userId).stream()
-				.map(member -> member.getRoom().getId())
-				.collect(Collectors.toSet());
-		List<ChallengeRecordDto> finished = roundResultRepository
-				.findRecentByUserId(userId, Limit.of(RECENT_FINISHED)).stream()
-				.map(result -> finishedRecord(result, joinedRoomIds))
-				.toList();
-		return new MyRoomsResponseDto(homeQueryService.cards(userId), finished);
-	}
-
-	private ChallengeRecordDto finishedRecord(RoundResult result, Set<Long> joinedRoomIds) {
-		Round round = result.getRound();
-		Room room = round.getRoom();
-		return new ChallengeRecordDto(result.getId(), room.getId(), room.getName(), round.getId(), round.getRoundNo(),
-				round.getStartDate(), round.getEndDate(), RecordStatus.of(result.getResult()), result.getBurnRate(),
-				!joinedRoomIds.contains(room.getId()));
+		return new MyRoomsResponseDto(homeQueryService.cards(userId),
+				resultQueryService.recentFinished(userId, RECENT_FINISHED));
 	}
 
 	/**
