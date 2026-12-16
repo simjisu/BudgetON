@@ -20,7 +20,7 @@ import type { ProposeKind } from './ProposePickModal'
 import VoteModal from './VoteModal'
 
 /** 방 화면 위에 띄운 팝업: 투표함(CHL-107) · 투표 올리기 선택(CHL-108) · 한도 다시 설정(CHL-103) · 한도 변경(CHL-109) · 규칙 변경 제안(CHL-110) */
-type Dialog = 'vote' | 'pick' | 'edit' | ProposeKind | null
+type Dialog = 'vote' | 'pick' | 'edit' | 'renew' | ProposeKind | null
 
 const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사라진 방일 수도 있어요.'
 
@@ -41,12 +41,17 @@ export default function RoomPage() {
     enabled: validId,
   })
 
-  // 들어올 때 한 번: 내 표가 필요하거나(needsMyBallot) 알림에서 '?open=vote'로 왔으면 투표함을 연다.
+  // 들어올 때 한 번: 알림에서 '?open=limit'(LIMIT_RENEW '내 한도 바꾸기')로 왔고 아직 투표 없이 바꿀 수 있으면
+  // '다음 기간 한도 정하기'를, 내 표가 필요하거나(needsMyBallot) '?open=vote'로 왔으면 투표함을 연다.
+  // 그사이 72시간이 지났으면 팝업 없이 방 화면만 보인다(그 순간 이동 대상은 ROOM이었을 것, 09_알림명세).
   // (effect 대신 그리는 중에 정한다 — React 문서 '이전 값과 비교해 state 바꾸기')
-  const fromLink = searchParams.get('open') === 'vote'
+  const open = searchParams.get('open')
+  const fromLink = open === 'vote' || open === 'limit'
   if (room && autoOpenedRoomId !== roomId) {
     setAutoOpenedRoomId(roomId)
-    if (room.openVote && (room.needsMyBallot || fromLink)) setDialog('vote')
+    const canEditLimit = room.round.phase === 'NOT_STARTED' || room.round.freeChange
+    if (open === 'limit' && canEditLimit) setDialog('renew')
+    else if (room.openVote && (room.needsMyBallot || open === 'vote')) setDialog('vote')
   }
   // 투표가 끝나 사라지면 닫힌 상태로 돌려 둔다(다음 투표가 저절로 열리지 않게)
   if (dialog === 'vote' && room && !room.openVote) setDialog(null)
@@ -106,9 +111,10 @@ export default function RoomPage() {
       {!awaiting && dialog === 'pick' && (
         <ProposePickModal room={room} onPick={setDialog} onClose={() => setDialog(null)} />
       )}
-      {!awaiting && dialog === 'edit' && (
+      {!awaiting && (dialog === 'edit' || dialog === 'renew') && (
         <LimitEditModal
           room={room}
+          renew={dialog === 'renew'}
           onLocked={() => setDialog(room.limitMethod === 'FIXED' ? null : 'limit')}
           onClose={() => setDialog(null)}
         />

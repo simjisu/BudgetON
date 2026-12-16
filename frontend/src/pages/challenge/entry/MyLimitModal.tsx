@@ -19,17 +19,25 @@ export type LimitRoom = {
   incomeMax: number | null
 }
 
-/** make: 방 만들기 2단계 · join: 참여 전 · edit: 방 화면의 '내 한도 다시 설정'(시작 전, 시작 후 72시간 안) */
-type Mode = 'make' | 'join' | 'edit'
+/**
+ * make: 방 만들기 2단계 · join: 참여 전 · edit: 방 화면의 '내 한도 다시 설정'(시작 전, 시작 후 72시간 안)
+ * · renew: LIMIT_RENEW 알림의 '내 한도 바꾸기'로 연 '다음 기간 한도 정하기'
+ */
+type Mode = 'make' | 'join' | 'edit' | 'renew'
 
-const TITLE: Record<Mode, string> = { make: '2단계 · 내 한도 설정', join: '참여 전 · 내 한도 설정', edit: '내 한도 다시 설정' }
-const OK: Record<Mode, string> = { make: '방 만들기 완료', join: '설정 완료', edit: '저장' }
-const BUSY: Record<Mode, string> = { make: '만드는 중…', join: '참여하는 중…', edit: '저장하는 중…' }
+const TITLE: Record<Mode, string> = {
+  make: '2단계 · 내 한도 설정',
+  join: '참여 전 · 내 한도 설정',
+  edit: '내 한도 다시 설정',
+  renew: '다음 기간 한도 정하기',
+}
+const OK: Record<Mode, string> = { make: '방 만들기 완료', join: '설정 완료', edit: '저장', renew: '이 한도로 다음 기간 시작' }
+const BUSY: Record<Mode, string> = { make: '만드는 중…', join: '참여하는 중…', edit: '저장하는 중…', renew: '저장하는 중…' }
 
 type Props = {
   mode: Mode
   room: LimitRoom
-  /** edit: 지금 내 한도(입력란을 채워 둔다) */
+  /** edit·renew: 지금 내 한도(입력란을 채워 둔다) */
   initial?: MyLimit
   /** edit: 시작 후 72시간 중 남은 시간. 시작 전이면 0 */
   freeHours?: number
@@ -293,7 +301,12 @@ export default function MyLimitModal({ mode, room, initial, freeHours = 0, submi
           </div>
         ))}
       </div>
-      {mode !== 'edit' && (
+      {mode === 'renew' && (
+        <div className="text-[12px] text-muted">
+          바꾸지 않으면 지금 한도로 자동 유지돼요 · 시작 후 72시간까지 투표 없이 바꿀 수 있어요
+        </div>
+      )}
+      {(mode === 'make' || mode === 'join') && (
         <div className="text-[12px] text-muted">
           챌린지 참여 전에 꼭 정해야 해요 · 시작 후 72시간이 지나면 낮추기만 바로, 올리기는 투표가 필요해요
         </div>
