@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../api/client'
-import { useResetProfileImage, useUpdateProfile } from '../../api/settingApi'
+import { useResetProfileImage, useUpdateProfile, useUploadProfileImage } from '../../api/settingApi'
 import { useMe } from '../../api/userApi'
 import { useToast } from '../../components/toast/toastContext'
 import type { MeResponse } from '../../types/user'
@@ -16,6 +16,10 @@ const PHONE_CHECK = '전화번호를 확인해 주세요'
 const PHONE_DUPLICATED = '이미 다른 계정에서 쓰는 전화번호예요'
 /** API 설계서 USR-03: 하이픈·공백을 뺀 숫자가 ^01\d{8,9}$ */
 const PHONE = /^01\d{8,9}$/
+/** 프로필 사진은 10MiB까지(서버 한도와 같다). 정확히 10MiB는 올릴 수 있다 */
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+/** 05_에러코드 INVALID_IMAGE */
+const IMAGE_INVALID = '10MB 이하 사진만 올릴 수 있어요'
 
 type Errors = { nickname?: string; name?: string; phone?: string; form?: string }
 
@@ -51,11 +55,15 @@ function ProfileForm({ me }: { me: MeResponse }) {
   const toast = useToast()
   const mutation = useUpdateProfile()
   const resetImage = useResetProfileImage()
+  const uploadImage = useUploadProfileImage()
+  const fileInput = useRef<HTMLInputElement>(null)
   const [nickname, setNickname] = useState(me.nickname ?? '')
   const [name, setName] = useState(me.name)
   const [phone, setPhone] = useState(me.phone)
   const [errors, setErrors] = useState<Errors>({})
   const busy = mutation.isPending
+  // 저장·사진 변경·기본 이미지로가 겹치면 늦게 온 응답이 옛 사진을 되살려 보일 수 있어, 하나가 끝날 때까지 서로 막는다
+  const blocked = busy || resetImage.isPending || uploadImage.isPending
 
   function save() {
     const body = { nickname: nickname.trim(), name: name.trim(), phone: phone.trim() }
@@ -71,6 +79,21 @@ function ProfileForm({ me }: { me: MeResponse }) {
         if (isExpired(e)) return
         const fields = e instanceof ApiError ? serverErrors(e) : {}
         setErrors(Object.keys(fields).length > 0 ? fields : { form: RETRY })
+      },
+    })
+  }
+
+  /** 고른 파일을 바로 올린다. 입력 중인 값은 그대로 두고 사진만 바꾼다 */
+  function changeImage(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // 같은 파일을 다시 골라도 onChange가 불리게 비운다
+    if (!file) return
+    if (file.size > MAX_IMAGE_BYTES) return toast(IMAGE_INVALID)
+    uploadImage.mutate(file, {
+      onSuccess: () => toast('프로필 사진을 바꿨어요 · 챌린지 방에도 바로 반영돼요'),
+      onError: (error) => {
+        if (isExpired(error)) return
+        toast(error instanceof ApiError && error.code === 'INVALID_IMAGE' ? IMAGE_INVALID : RETRY)
       },
     })
   }
@@ -92,15 +115,26 @@ function ProfileForm({ me }: { me: MeResponse }) {
         <div className="flex flex-col gap-2">
           <b>프로필 사진</b>
           <div className="flex items-center gap-2">
-            {/* TODO(USR-04, 심지수 담당): 파일을 고르면 사진을 올린다('올리는 중…'). 지금은 모양만 있고 눌러도 아무 일 없음 */}
-            <button type="button" className={`${BTN_SM} ${GHOST}`}>
-              사진 변경
-            </button>
-            {/* 저장과 겹치면 늦게 온 응답이 옛 사진을 되살려 보일 수 있어, 하나가 끝날 때까지 서로 막는다 */}
+            <input
+              ref={fileInput}
+              type="file"
+              aria-label="프로필 사진 파일"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              onChange={changeImage}
+            />
             <button
               type="button"
               className={`${BTN_SM} ${GHOST}`}
-              disabled={me.profileImageUrl === null || busy || resetImage.isPending}
+              disabled={blocked}
+              onClick={() => fileInput.current?.click()}
+            >
+              {uploadImage.isPending ? '올리는 중…' : '사진 변경'}
+            </button>
+            <button
+              type="button"
+              className={`${BTN_SM} ${GHOST}`}
+              disabled={me.profileImageUrl === null || blocked}
               onClick={toDefaultImage}
             >
               기본 이미지로
@@ -160,7 +194,7 @@ function ProfileForm({ me }: { me: MeResponse }) {
         <button type="button" className={`${BTN} ${GHOST} flex-1`} disabled={busy} onClick={() => navigate('/settings')}>
           취소
         </button>
-        <button type="button" className={`${BTN} ${PRIMARY} flex-1`} disabled={busy || resetImage.isPending} onClick={save}>
+        <button type="button" className={`${BTN} ${PRIMARY} flex-1`} disabled={blocked} onClick={save}>
           {busy ? '저장하는 중…' : '저장'}
         </button>
       </div>
