@@ -26,13 +26,22 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/** ROM-05 방장 양도 · ROM-06 나가기. 탈퇴(USR-10)의 나가기 처리도 이 클래스에 더한다. */
+/**
+ * ROM-05 방장 양도 · ROM-06 나가기 · BT-03 혼자인 방 소멸. 탈퇴(USR-10)의 나가기 처리도 이 클래스에 더한다.
+ * BT-03은 클래스 설계서에 RoundLifecycleService.expireLonelyRooms로 적혀 있지만, 방 소멸 결과에 필요한
+ * JudgementService가 RoundLifecycleService를 쓰므로(서로 부르면 빈을 만들 수 없음) 방 소멸 처리가 있는 이 클래스에 둔다.
+ */
 @Service
 public class RoomLeaveService {
+
+	private static final Logger log = LoggerFactory.getLogger(RoomLeaveService.class);
 
 	private final RoomRepository roomRepository;
 	private final RoomMemberRepository roomMemberRepository;
@@ -46,6 +55,7 @@ public class RoomLeaveService {
 	private final NotificationMessageFactory notificationMessageFactory;
 	private final ApplicationEventPublisher eventPublisher;
 	private final EntityManager entityManager;
+	private final TransactionTemplate tx;
 	private final Clock clock;
 
 	public RoomLeaveService(RoomRepository roomRepository, RoomMemberRepository roomMemberRepository,
@@ -53,7 +63,7 @@ public class RoomLeaveService {
 			RoundResultRepository roundResultRepository, JudgementService judgementService, VoteService voteService,
 			RoomAccessGuard roomAccessGuard, RoundCalendar roundCalendar,
 			NotificationMessageFactory notificationMessageFactory, ApplicationEventPublisher eventPublisher,
-			EntityManager entityManager, Clock clock) {
+			EntityManager entityManager, TransactionTemplate tx, Clock clock) {
 		this.roomRepository = roomRepository;
 		this.roomMemberRepository = roomMemberRepository;
 		this.roundRepository = roundRepository;
@@ -66,6 +76,7 @@ public class RoomLeaveService {
 		this.notificationMessageFactory = notificationMessageFactory;
 		this.eventPublisher = eventPublisher;
 		this.entityManager = entityManager;
+		this.tx = tx;
 		this.clock = clock;
 	}
 
@@ -130,7 +141,7 @@ public class RoomLeaveService {
 		List<RoomMember> remaining = roomMemberRepository.findActiveByRoomId(roomId);
 		if (remaining.size() <= 1) {
 			voteService.invalidateByRoomDissolved(round, now);
-			dissolve(room, round, remaining, started, now);
+			dissolve(room, round, remaining, true, started, now);
 		} else {
 			voteService.invalidateByProposerLeft(round, userId, now);
 			if (me.isOwner()) {
@@ -146,8 +157,52 @@ public class RoomLeaveService {
 		eventPublisher.publishEvent(new BurnRateChangedEvent(roomId, round.getId()));
 	}
 
-	/** 방 소멸: 남은 사람(0~1명)은 방에서 빠지며 알림을 받는다. 진행 중이었으면(recorded) 그 회차를 DISSOLVED 결과로 남긴다. */
-	private void dissolve(Room room, Round round, List<RoomMember> remaining, boolean recorded, OffsetDateTime now) {
+	/**
+	 * BT-03. 지금 참여자가 방장 한 명뿐인 방을 방마다 따로 처리한다(한 방이 실패해도 로그만 남기고 다음 방으로).
+	 * 방을 만든 지 13일이 안 된 방은 알림 시각(15일째 0시)도 오지 않았으므로 읽지 않는다.
+	 */
+	public void expireLonelyRooms(OffsetDateTime now) {
+		for (Long roomId : roomRepository.findLonelyIds(now.minusDays(13))) {
+			try {
+				tx.executeWithoutResult(status -> expireLonelyRoom(roomId, now));
+			} catch (RuntimeException e) {
+				log.warn("혼자인 방 처리 실패 roomId={}", roomId, e);
+			}
+		}
+	}
+
+	/**
+	 * 한 방 처리. 순서: 방 FOR UPDATE → 아직 살아 있고 참여자가 한 명인지 다시 확인 → 회차 FOR SHARE
+	 * → 소멸 시각(16일째 0시)이 지났으면 방 소멸(진행 중 투표는 나가기 소멸과 같이 INVALID_ROUND_END, 방장에게 DISSOLVED 결과,
+	 * '참여자가 없어' ROOM_DISSOLVED 알림)
+	 * → 아니고 소멸 24시간 전이 지났고 아직 안 보냈으면 ROOM_EXPIRING 알림(expiryNotifiedAt으로 한 번만).
+	 */
+	@Transactional
+	public void expireLonelyRoom(Long roomId, OffsetDateTime now) {
+		Room room = roomRepository.findByIdForUpdate(roomId).orElseThrow();
+		List<RoomMember> members = roomMemberRepository.findActiveByRoomId(roomId);
+		if (!room.isActive() || members.size() != 1) {
+			return;
+		}
+		Round round = roundRepository.findCurrentByRoomIdForShare(roomId).orElseThrow();
+		OffsetDateTime expiryAt = roundCalendar.roomExpiryAt(room);
+		if (!now.isBefore(expiryAt)) {
+			voteService.invalidateByRoomDissolved(round, now);
+			dissolve(room, round, members, false, true, now);
+		} else if (room.getExpiryNotifiedAt() == null && !now.isBefore(expiryAt.minusHours(24))) {
+			room.markExpiryNotified(now);
+			eventPublisher.publishEvent(notificationMessageFactory.roomExpiring(
+					List.of(members.get(0).getUser().getId()), roomId, round.getId(), room.getName(),
+					expiryAt.toLocalDate().minusDays(1), !room.isPublic()));
+		}
+	}
+
+	/**
+	 * 방 소멸: 남은 사람(0~1명)은 방에서 빠지며 알림을 받는다. 진행 중이었으면(recorded) 그 회차를 DISSOLVED 결과로 남긴다.
+	 * leftCause: 참여자가 나가서 사라졌으면 true, 아무도 참여하지 않아 사라졌으면(BT-03) false.
+	 */
+	private void dissolve(Room room, Round round, List<RoomMember> remaining, boolean leftCause, boolean recorded,
+			OffsetDateTime now) {
 		room.dissolve(now);
 		for (RoomMember member : remaining) {
 			if (recorded) {
@@ -158,7 +213,7 @@ public class RoomLeaveService {
 		if (!remaining.isEmpty()) {
 			eventPublisher.publishEvent(notificationMessageFactory.roomDissolved(
 					remaining.stream().map(member -> member.getUser().getId()).toList(), room.getId(), round.getId(),
-					room.getName(), true, recorded));
+					room.getName(), leftCause, recorded));
 		}
 	}
 
