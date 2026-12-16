@@ -26,8 +26,13 @@ export function useRoomLive(roomId: number, enabled: boolean) {
       reconnectDelay: RECONNECT_MS,
       // 연결할 때마다 최신 토큰을 붙인다(60분 뒤 끊겨도 새 토큰으로 다시 연결)
       beforeConnect: async (stomp) => {
-        const token = (await fetchAuthSession()).tokens?.accessToken?.toString()
-        stomp.connectHeaders = token ? { Authorization: `Bearer ${token}` } : {}
+        stomp.connectHeaders = {}
+        try {
+          const token = (await fetchAuthSession()).tokens?.accessToken?.toString()
+          if (token) stomp.connectHeaders = { Authorization: `Bearer ${token}` }
+        } catch {
+          // 토큰을 못 받아도 멈추지 않는다. 토큰 없이 연결하면 서버가 UNAUTHORIZED로 끊고, 2초 뒤 다시 시도한다.
+        }
       },
       onConnect: () => {
         client.subscribe(`/topic/rooms/${roomId}`, refresh)
