@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
+import type { RecordResultFilter } from '../../api/recordApi'
 import { useMe } from '../../api/userApi'
 import type { Category } from '../../types/expense'
 import type { LoginState } from '../auth/loginState'
 import { md, todayYmd } from '../home/format'
-import { CARD, CHIP, H2, SKELETON } from '../home/styles'
+import { CHIP, SKELETON } from '../home/styles'
 import { PageHead } from '../settings/SettingsParts'
 import ErrorPage from '../status/ErrorPage'
+import ChallengeTab from './ChallengeTab'
 import { DEFAULT_CONDITION, periodRange } from './ledgerCondition'
 import LedgerConditionModal from './LedgerConditionModal'
 import LedgerTab from './LedgerTab'
 import type { RecordsState } from './recordsState'
+import ReportTab from './ReportTab'
 
 const TABS = [
   { key: 'ledger', label: '가계부 기록' },
@@ -27,6 +30,7 @@ export default function RecordsPage() {
   // 탭을 옮겼다 돌아와도 고른 조건이 남도록 여기에 둔다
   const [condition, setCondition] = useState(DEFAULT_CONDITION)
   const [category, setCategory] = useState<Category | undefined>(undefined)
+  const [resultFilter, setResultFilter] = useState<RecordResultFilter>('ALL')
   const [conditionOpen, setConditionOpen] = useState(false)
 
   // 로그인이 만료되면(401) App.tsx가 만료 안내를 들고 로그인 화면으로 옮긴다. 그때 또 보내면 안내가 지워지므로 보내지 않는다
@@ -40,6 +44,11 @@ export default function RecordsPage() {
   const fromHome = (location.state as RecordsState | null)?.from === 'home'
   const today = todayYmd()
   const { from, to } = periodRange(condition.period, today)
+  const lead = {
+    ledger: `${md(from)} ~ ${md(to)} 기록이에요 · 지난 기록은 확인만 할 수 있어요`,
+    challenge: '참여했던 챌린지를 결과별로 볼 수 있어요 · 중도 포기와 나간 방은 연하게 보여요',
+    report: '끝난 챌린지 기간마다 만들어진 AI 리포트예요',
+  }[tab.key]
 
   return (
     <>
@@ -50,10 +59,7 @@ export default function RecordsPage() {
           </button>
         </div>
       )}
-      <PageHead
-        title="이전 기록 조회"
-        lead={tab.key === 'ledger' ? `${md(from)} ~ ${md(to)} 기록이에요 · 지난 기록은 확인만 할 수 있어요` : undefined}
-      />
+      <PageHead title="이전 기록 조회" lead={lead} />
       <div className="-mt-1 flex gap-0.5 overflow-x-auto border-b border-line px-2.5" role="tablist">
         {TABS.map((t) => (
           <button
@@ -82,12 +88,10 @@ export default function RecordsPage() {
           onCategoryChange={setCategory}
           onOpenCondition={() => setConditionOpen(true)}
         />
+      ) : tab.key === 'challenge' ? (
+        <ChallengeTab userId={me.data.userId} filter={resultFilter} onFilterChange={setResultFilter} />
       ) : (
-        // TODO(HIS-002·003): 챌린지 기록·AI 리포트 탭을 만들면 바꾼다
-        <div className={CARD}>
-          <h2 className={H2}>{tab.label}</h2>
-          <div className="mt-1 text-[13px] text-muted">준비 중</div>
-        </div>
+        <ReportTab userId={me.data.userId} />
       )}
 
       {conditionOpen && (
