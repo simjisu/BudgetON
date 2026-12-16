@@ -36,6 +36,8 @@ dependencies {
 	implementation 'com.twelvemonkeys.imageio:imageio-jpeg:3.15.3'
 	implementation 'com.twelvemonkeys.imageio:imageio-webp:3.15.3'
 	implementation 'com.drewnoakes:metadata-extractor:2.22.0'
+	// 공개 API 횟수 제한(클래스설계서 10.6, AT-07). Spring Boot가 버전을 관리하지 않아 직접 적는다(Java 17 이상용 아티팩트).
+	implementation 'com.bucket4j:bucket4j_jdk17-core:8.23.0'
 	compileOnly 'org.projectlombok:lombok'
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 	runtimeOnly 'org.postgresql:postgresql'
