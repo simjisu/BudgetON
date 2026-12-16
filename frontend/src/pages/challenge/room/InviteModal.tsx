@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { getInvite } from '../../../api/roomActionApi'
+import { getInvite } from '../../../api/roomApi'
 import { useToast } from '../../../components/toast/toastContext'
 import { errorText } from '../entry/entryText'
 import Modal from '../entry/Modal'

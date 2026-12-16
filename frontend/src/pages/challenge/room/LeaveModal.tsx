@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { homeQueryKey } from '../../../api/homeApi'
-import { leaveRoom } from '../../../api/roomActionApi'
+import { leaveRoom } from '../../../api/roomApi'
 import { useToast } from '../../../components/toast/toastContext'
 import type { RoomDetail } from '../../../types/room'
 import { errorText } from '../entry/entryText'
@@ -12,7 +12,7 @@ import { BTN, GHOST } from '../public/styles'
 
 const DANGER = 'border-danger bg-danger text-white'
 
-/** 안내 문구. 시작 전에 2명이면 한 명이 남아도 방이 유지된다(ROM-06) */
+/** 안내 문구. 모집 중이든 진행 중이든 한 명만 남으면 방이 사라진다(기능명세서 방 소멸, ROM-06) */
 function notice(room: RoomDetail) {
   const started = room.round.phase !== 'NOT_STARTED'
   const vote = room.openVote
@@ -23,7 +23,7 @@ function notice(room: RoomDetail) {
     '내 가계부 기록은 그대로 남아요.',
     vote?.mine && vote.voteType === 'LIMIT_UP' ? '진행 중인 내 한도 올리기 투표는 무효(제안자 나감)가 돼요.' : null,
     room.members.length === 1 ? '혼자 있는 방이라 나가면 방이 사라져요.' : null,
-    started && room.members.length === 2 ? '참여자가 2명뿐이라 내가 나가면 방이 사라져요.' : null,
+    room.members.length === 2 ? '참여자가 2명뿐이라 내가 나가면 방이 사라져요.' : null,
   ]
     .filter(Boolean)
     .join(' ')

@@ -1,5 +1,13 @@
 import { api } from './client'
-import type { JoinPreview, JoinRequest, MyRooms, RoomCreateRequest, RoomDetail, RoomIdResponse } from '../types/room'
+import type {
+  InviteResponse,
+  JoinPreview,
+  JoinRequest,
+  MyRooms,
+  RoomCreateRequest,
+  RoomDetail,
+  RoomIdResponse,
+} from '../types/room'
 
 /** ROM-01 POST /api/rooms → 201 */
 export async function createRoom(body: RoomCreateRequest): Promise<RoomIdResponse> {
@@ -31,4 +39,19 @@ export async function previewByRoom(roomId: number): Promise<JoinPreview> {
 /** JON-03 POST /api/rooms/{roomId}/members → 201 */
 export async function joinRoom(roomId: number, body: JoinRequest): Promise<RoomIdResponse> {
   return api.post<RoomIdResponse>(`/rooms/${roomId}/members`, body)
+}
+
+/** ROM-04 GET /api/rooms/{roomId}/invite */
+export async function getInvite(roomId: number): Promise<InviteResponse> {
+  return api.get<InviteResponse>(`/rooms/${roomId}/invite`)
+}
+
+/** ROM-05 PUT /api/rooms/{roomId}/owner → 204 */
+export async function transferOwner(roomId: number, memberId: number): Promise<void> {
+  return api.put<void>(`/rooms/${roomId}/owner`, { memberId })
+}
+
+/** ROM-06 DELETE /api/rooms/{roomId}/members/me → 204 */
+export async function leaveRoom(roomId: number): Promise<void> {
+  return api.delete(`/rooms/${roomId}/members/me`)
 }

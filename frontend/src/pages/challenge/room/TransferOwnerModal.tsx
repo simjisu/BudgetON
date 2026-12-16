@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '../../../api/client'
-import { transferOwner } from '../../../api/roomActionApi'
+import { transferOwner } from '../../../api/roomApi'
 import { useToast } from '../../../components/toast/toastContext'
 import type { RoomDetail } from '../../../types/room'
 import { errorText } from '../entry/entryText'
