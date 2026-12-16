@@ -5,7 +5,8 @@
 #     docker compose -f deploy/docker-compose.yml up -d --build
 #
 #   미리 만들 것: CloudWatch 로그 그룹 /budgeton/backend, /budgeton/nginx (보존 30일),
-#                Parameter Store /budgeton/ 아래 설정값
+#                Parameter Store /budgeton/ 아래 설정값,
+#                HTTPS 인증서(호스트의 certbot이 /etc/letsencrypt에 발급. 없으면 Nginx가 시작하지 못한다)
 name: budgeton-deploy
 
 services:
@@ -38,8 +39,15 @@ services:
         VITE_COGNITO_CLIENT_ID: ${VITE_COGNITO_CLIENT_ID:?VITE_COGNITO_CLIENT_ID를 넣어 주세요}
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      # 호스트 certbot이 발급·갱신한 인증서(읽기 전용). live/ 안은 archive/로 이어지는 링크라 폴더째 받는다.
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     environment:
       TZ: Asia/Seoul
+      # default.conf 템플릿에 채울 도메인. 이 이름만 치환하고 $host 같은 Nginx 변수는 건드리지 않는다.
+      BUDGETON_DOMAIN: ${BUDGETON_DOMAIN:-budgeton.duckdns.org}
+      NGINX_ENVSUBST_FILTER: ^BUDGETON_
     logging:
       driver: awslogs
       options:
