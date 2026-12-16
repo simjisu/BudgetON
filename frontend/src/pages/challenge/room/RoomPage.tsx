@@ -7,6 +7,7 @@ import ErrorPage from '../../status/ErrorPage'
 import NotFoundPage from '../../status/NotFoundPage'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
 import JudgedPopup from './JudgedPopup'
+import LimitChangeModal from './LimitChangeModal'
 import JudgeLockOverlay from './JudgeLockOverlay'
 import ProgressTop, { DemoBox } from './ProgressTop'
 import RecruitingView from './RecruitingView'
@@ -84,13 +85,13 @@ export default function RoomPage() {
     <>
       {/* 판정 대기면 잠금 팝업 뒤 화면을 Tab 키로도 누를 수 없게 막는다 */}
       <div inert={awaiting}>
-        <RoomHeader room={room} />
+        <RoomHeader room={room} onChangeLimit={() => setDialog('limit')} />
         {phase === 'NOT_STARTED' ? (
           <RecruitingView room={room} />
         ) : (
           <>
             <ProgressTop room={room} onOpenVoteBox={() => setDialog(room.openVote ? 'vote' : 'pick')} />
-            <RoomTabs room={room} />
+            <RoomTabs room={room} onChangeLimit={() => setDialog('limit')} />
             {room.demoAvailable && <DemoBox roundId={room.round.roundId} />}
           </>
         )}
@@ -102,6 +103,7 @@ export default function RoomPage() {
       {!awaiting && dialog === 'pick' && (
         <ProposePickModal room={room} onPick={setDialog} onClose={() => setDialog(null)} />
       )}
+      {!awaiting && dialog === 'limit' && <LimitChangeModal room={room} onClose={() => setDialog(null)} />}
       {!awaiting && dialog === 'rule' && <RuleProposeModal room={room} onClose={() => setDialog(null)} />}
       {popup && popup.recordId !== closedRecordId && (
         <JudgedPopup roomName={room.name} popup={popup} onClosed={() => setClosedRecordId(popup.recordId)} />

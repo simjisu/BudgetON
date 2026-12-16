@@ -20,7 +20,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number][0]
 
 /** CHL-004 아래쪽: 참여자 현황 카드와 탭 6개 */
-export default function RoomTabs({ room }: { room: RoomDetail }) {
+export default function RoomTabs({ room, onChangeLimit }: { room: RoomDetail; onChangeLimit: () => void }) {
   const [tab, setTab] = useState<TabKey>('all')
   return (
     <div className="overflow-hidden rounded-[18px] border border-line bg-surface shadow-card">
@@ -48,7 +48,7 @@ export default function RoomTabs({ room }: { room: RoomDetail }) {
       </div>
       {tab === 'all' && <AllRatesTab members={room.members} />}
       {tab === 'people' && <PeopleTab members={room.members} />}
-      {tab === 'mine' && <MyStatusTab room={room} />}
+      {tab === 'mine' && <MyStatusTab room={room} onChangeLimit={onChangeLimit} />}
       {tab === 'votes' && <VoteHistoryTab roomId={room.roomId} />}
       {tab === 'rules' && <RulesTab room={room} />}
       {tab === 'members' && (
