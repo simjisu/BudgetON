@@ -46,7 +46,7 @@ export default function LoginPage() {
     },
     onSuccess: ({ step, me }) => {
       if (step === 'CONFIRM_SIGN_UP') {
-        navigate('/signup/verify')
+        navigate('/signup/verify', { state: { email: email.trim(), from: state.from } })
         return
       }
       if (me === null) {
@@ -159,7 +159,7 @@ export default function LoginPage() {
             <span>|</span>
             <Link to="/find-password" className="text-muted no-underline">비밀번호 찾기</Link>
             <span>|</span>
-            <Link to="/signup" className="font-bold text-accent no-underline">회원가입</Link>
+            <Link to="/signup" state={{ from: state.from }} className="font-bold text-accent no-underline">회원가입</Link>
           </nav>
         </form>
       </main>
