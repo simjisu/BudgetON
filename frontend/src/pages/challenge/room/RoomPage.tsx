@@ -14,6 +14,7 @@ import RecruitingView from './RecruitingView'
 import RoomHeader from './RoomHeader'
 import RoomTabs from './RoomTabs'
 import RuleProposeModal from './RuleProposeModal'
+import { useRoomLive } from './useRoomLive'
 import ProposePickModal from './ProposePickModal'
 import type { ProposeKind } from './ProposePickModal'
 import VoteModal from './VoteModal'
@@ -39,6 +40,7 @@ export default function RoomPage() {
     queryFn: () => getRoomDetail(roomId),
     enabled: validId,
   })
+  useRoomLive(roomId, room?.round.phase === 'IN_PROGRESS')
 
   // 들어올 때 한 번: 내 표가 필요하거나(needsMyBallot) 알림에서 '?open=vote'로 왔으면 투표함을 연다.
   // (effect 대신 그리는 중에 정한다 — React 문서 '이전 값과 비교해 state 바꾸기')
