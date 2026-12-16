@@ -66,18 +66,31 @@ export function Steps({ on }: { on: number }) {
 }
 
 /** 고르기 버튼 (레퍼런스 HTML의 .pick) */
-export function Pick({ on, title, sub, onClick }: { on: boolean; title: string; sub: string; onClick: () => void }) {
+export function Pick({
+  on,
+  title,
+  sub,
+  disabled = false,
+  onClick,
+}: {
+  on: boolean
+  title: string
+  sub?: string
+  disabled?: boolean
+  onClick: () => void
+}) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      disabled={disabled}
       onClick={onClick}
-      className={`min-w-0 flex-1 rounded-[14px] bg-surface text-left ${
+      className={`min-w-0 flex-1 rounded-[14px] bg-surface text-left disabled:opacity-45 ${
         on ? 'border-2 border-accent bg-accent-soft px-[13px] py-[11px]' : 'border border-line px-3.5 py-3'
       }`}
     >
       <b>{title}</b>
-      <div className="text-[12px] text-muted">{sub}</div>
+      {sub && <div className="text-[12px] text-muted">{sub}</div>}
     </button>
   )
 }

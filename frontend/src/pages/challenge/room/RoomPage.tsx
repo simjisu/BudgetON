@@ -12,6 +12,7 @@ import ProgressTop, { DemoBox } from './ProgressTop'
 import RecruitingView from './RecruitingView'
 import RoomHeader from './RoomHeader'
 import RoomTabs from './RoomTabs'
+import RuleProposeModal from './RuleProposeModal'
 import ProposePickModal from './ProposePickModal'
 import type { ProposeKind } from './ProposePickModal'
 import VoteModal from './VoteModal'
@@ -101,6 +102,7 @@ export default function RoomPage() {
       {!awaiting && dialog === 'pick' && (
         <ProposePickModal room={room} onPick={setDialog} onClose={() => setDialog(null)} />
       )}
+      {!awaiting && dialog === 'rule' && <RuleProposeModal room={room} onClose={() => setDialog(null)} />}
       {popup && popup.recordId !== closedRecordId && (
         <JudgedPopup roomName={room.name} popup={popup} onClosed={() => setClosedRecordId(popup.recordId)} />
       )}
