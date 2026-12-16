@@ -2,6 +2,8 @@ import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import AppLayout from '../layouts/AppLayout'
 import LoginPage from '../pages/auth/LoginPage'
+import SignupPage from '../pages/auth/SignupPage'
+import SignupVerifyPage from '../pages/auth/SignupVerifyPage'
 import ChallengeHomePage from '../pages/challenge/home/ChallengeHomePage'
 import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
 import RoomPage from '../pages/challenge/room/RoomPage'
@@ -27,8 +29,8 @@ const routes: RouteObject[] = [
     children: [
       // 계정 (심지수) — 사이드 메뉴가 없는 화면
       { path: '/login', element: <LoginPage /> },
-      todo('/signup', 'SYS-002', '회원가입'),
-      todo('/signup/verify', 'SYS-003', '이메일 인증'),
+      { path: '/signup', element: <SignupPage /> },
+      { path: '/signup/verify', element: <SignupVerifyPage /> },
       todo('/find-id', 'SYS-004·005', '아이디 찾기'),
       todo('/find-password', 'SYS-006', '비밀번호 찾기'),
       todo('/reset-password', 'SYS-007', '비밀번호 재설정'),
