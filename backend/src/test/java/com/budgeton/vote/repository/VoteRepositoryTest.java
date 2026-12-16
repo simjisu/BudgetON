@@ -17,10 +17,12 @@ import com.budgeton.vote.entity.VoteBallot;
 import com.budgeton.vote.entity.VoteStatus;
 import com.budgeton.vote.entity.VoteType;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceUnitUtil;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -133,6 +135,50 @@ class VoteRepositoryTest {
 		voteRepository.flush();
 
 		assertThat(voteRepository.findOpenByRoundId(round.getId())).isEmpty();
+	}
+
+	/** 규칙 추가 투표를 하나 올리고 찬성표를 넣은 뒤 마감한다 */
+	Vote closed(Round target, String newRule, VoteStatus status, OffsetDateTime closedAt) {
+		Vote vote = Vote.openRuleAdd(target, user, null, "더해요", newRule, (short) 2, closedAt.minusHours(1));
+		vote.addBallot(user, BallotChoice.YES, closedAt.minusHours(1));
+		vote.close(status, closedAt);
+		return voteRepository.save(vote);
+	}
+
+	@Test
+	void 방의_통과한_투표만_회차_역순_마감_역순으로_찾는다() {
+		OffsetDateTime base = OffsetDateTime.now(clock);
+		Round second = roundRepository.save(Round.next(round, null));
+		Room otherRoom = roomRepository.save(Room.create("다른 방", RoomType.INVITE, LimitMethod.RATIO, null, null,
+				null, (short) 4));
+		Round otherRound = roundRepository.save(Round.first(otherRoom, LocalDate.of(2026, 12, 1), "VOTE02"));
+		closed(round, "야식 금지", VoteStatus.PASSED, base.minusDays(5));
+		closed(round, "택시 금지", VoteStatus.PASSED, base.minusDays(3));
+		closed(round, "커피 금지", VoteStatus.REJECTED, base.minusDays(2));
+		closed(second, "배달 금지", VoteStatus.PASSED, base.minusDays(1));
+		closed(otherRound, "술 금지", VoteStatus.PASSED, base);
+		voteRepository.flush();
+		entityManager.clear();
+
+		List<Vote> found = voteRepository.findPassedByRoomId(room.getId());
+
+		assertThat(found).extracting(Vote::getNewRule).containsExactly("배달 금지", "택시 금지", "야식 금지");
+	}
+
+	@Test
+	void 통과한_투표를_찾을_때_회차_제안자_응답을_함께_읽는다() {
+		closed(round, "야식 금지", VoteStatus.PASSED, OffsetDateTime.now(clock));
+		voteRepository.flush();
+		entityManager.clear();
+
+		Vote found = voteRepository.findPassedByRoomId(room.getId()).get(0);
+
+		// 함께 읽지 않았으면 투표마다 회차·제안자·응답을 따로 조회한다(N+1)
+		PersistenceUnitUtil util = entityManager.getEntityManagerFactory().getPersistenceUnitUtil();
+		assertThat(util.isLoaded(found, "round")).isTrue();
+		assertThat(util.isLoaded(found, "proposer")).isTrue();
+		assertThat(util.isLoaded(found, "ballots")).isTrue();
+		assertThat(util.isLoaded(found.getBallots().get(0), "user")).isTrue();
 	}
 
 }

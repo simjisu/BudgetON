@@ -87,3 +87,47 @@ export function BallotBoxIcon({ active }: { active: boolean }) {
     </svg>
   )
 }
+
+/** 여러 조각 원그래프. 값이 모두 0이면 빈 고리만 */
+export function Donut({ values, colors, size, stroke, children }: { values: number[]; colors: string[]; size: number; stroke: number; children?: ReactNode }) {
+  const r = (size - stroke) / 2
+  const length = 2 * Math.PI * r
+  const total = values.reduce((a, b) => a + b, 0)
+  let offset = 0
+  return (
+    <div className="relative flex-none" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sunk)" strokeWidth={stroke} />
+        {total > 0 &&
+          values.map((value, i) => {
+            const piece = (value / total) * length
+            const circle = (
+              <circle
+                key={i}
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                fill="none"
+                stroke={colors[i]}
+                strokeWidth={stroke}
+                strokeDasharray={`${Math.max(piece - 1.5, 0)} ${length - piece + 1.5}`}
+                strokeDashoffset={-offset}
+              />
+            )
+            offset += piece
+            return circle
+          })}
+      </svg>
+      {children && <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>}
+    </div>
+  )
+}
+
+/** 가로 막대(.bar). 100%를 넘으면 끝까지 */
+export function Bar({ rate, height, color = 'var(--accent)' }: { rate: number; height: number; color?: string }) {
+  return (
+    <div className="relative min-w-10 flex-1 overflow-hidden rounded-lg bg-sunk" style={{ height }}>
+      <i className="block h-full rounded-lg" style={{ width: `${Math.min(Math.max(rate, 0), 100)}%`, background: color }} />
+    </div>
+  )
+}

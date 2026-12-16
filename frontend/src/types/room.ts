@@ -1,6 +1,8 @@
-// ROM-01 방 만들기, ROM-03 방 화면, JON-01~03 참여 (API 설계서 02_API_05_방·02_API_07_참여, DTO 명세)
+// ROM-01 방 만들기, ROM-02 챌린지 홈, ROM-03 방 화면, JON-01~03 참여 (API 설계서 02_API_05_방·02_API_07_참여, DTO 명세)
+import type { RoomCard } from './home'
 import type { MyLimit, MyLimitRequest } from './limit'
 import type { JoinBlockReason, LimitMethod, RoundPhase } from './publicRoom'
+import type { ChallengeRecord } from './record'
 import type { Vote, VoteType } from './vote'
 
 export type RoomType = 'PUBLIC' | 'INVITE'
@@ -126,3 +128,6 @@ export type RoomDetail = {
   judgedPopup: JudgedPopup | null
   demoAvailable: boolean
 }
+
+/** ROM-02 챌린지 홈(MyRoomsResponseDto). joined는 참여한 순 0~3개, finished는 지난 챌린지 최근 4개 */
+export type MyRooms = { joined: RoomCard[]; finished: ChallengeRecord[] }

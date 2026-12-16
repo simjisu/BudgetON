@@ -1,4 +1,10 @@
 spring:
+  # Parameter Store 라이브러리는 켜질 때 리전이 필요하다. AWS 설정이 없는 PC에서도 서버가 켜지게 기본값을 둔다.
+  # 값 읽기(spring.config.import)는 배포 서버에서만 환경변수로 켠다.
+  cloud:
+    aws:
+      region:
+        static: ${BUDGETON_AWS_REGION:us-east-1}
   application:
     name: budgeton
 
@@ -13,6 +19,13 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:budgeton}
     username: ${DB_USERNAME:budgeton}
     password: ${DB_PASSWORD}
+
+  # 프로필 사진(USR-04) 업로드 크기. 사진은 10MB(=10MiB) 이하, 요청 전체는 부가 데이터를 감안해 11MB까지 받는다.
+  # 이 한도를 넘으면 INVALID_IMAGE로 바뀐다(GlobalExceptionHandler). Nginx의 한도(deploy/nginx/default.conf)와 함께 바꾼다.
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
 
   jpa:
     # 테이블은 db/schema.sql이 만든다. JPA는 엔티티가 테이블과 맞는지만 확인한다.
@@ -34,3 +47,10 @@ budgeton:
     cognito-user-pool-id: ${BUDGETON_AWS_COGNITO_USER_POOL_ID:}
     cognito-client-id: ${BUDGETON_AWS_COGNITO_CLIENT_ID:}
     presign-duration: 1h
+  # 키는 Parameter Store(/budgeton/budgeton.gemini.api-key)가 같은 이름으로 덮어쓴다. 모델은 환경변수로 바꾼다.
+  gemini:
+    api-key: ${BUDGETON_GEMINI_API_KEY:}
+    model: gemini-3.8-flash
+    fallback-model: gemini-3.5-flash-lite
+    chat-timeout: 30s
+    report-timeout: 60s

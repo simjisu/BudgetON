@@ -1,0 +1,16 @@
+# 모두 빼고 이미지 빌드에 필요한 것만 넣는다(.env 같은 비밀 값이 섞이지 않게).
+**
+!backend/gradlew
+!backend/gradle/**
+!backend/settings.gradle
+!backend/build.gradle
+!backend/src/**
+!frontend/**
+frontend/node_modules
+frontend/dist
+!deploy/nginx/default.conf
+!docs/spec/개인정보처리방침.md
+!docs/spec/이용약관.md
+**/.env
+**/.env.*
+**/*.local

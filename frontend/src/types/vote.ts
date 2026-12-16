@@ -35,3 +35,19 @@ export type Vote = {
   myChoice: BallotChoice | null
   canVote: boolean
 }
+
+export type ProposeBlockedReason = 'VOTE_OPEN' | 'PERIOD' | 'JUDGING'
+
+/** 회차별 통과한 투표(VoteHistoryDto) */
+export type VoteHistory = { roundNo: number; current: boolean; votes: Vote[] }
+
+/** VOT-01 응답(VoteBoxResponseDto) */
+export type VoteBox = {
+  openVote: Vote | null
+  canPropose: boolean
+  proposeBlockedReason: ProposeBlockedReason | null
+  canProposeLimitUp: boolean
+  canAddRule: boolean
+  /** 회차 역순 */
+  passedByRound: VoteHistory[]
+}

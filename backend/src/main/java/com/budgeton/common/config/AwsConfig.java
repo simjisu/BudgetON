@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
+import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 /**
@@ -18,6 +19,12 @@ public class AwsConfig {
 	@Bean
 	public S3Presigner s3Presigner(AwsProperties aws) {
 		return S3Presigner.builder().region(Region.of(aws.region())).build();
+	}
+
+	/** S3 파일 지우기용(USR-05·10). 자격 증명은 S3를 부를 때 찾는다. */
+	@Bean
+	public S3Client s3Client(AwsProperties aws) {
+		return S3Client.builder().region(Region.of(aws.region())).build();
 	}
 
 	/** Cognito GetUser용. 회원 본인의 access token으로 부르는 API라 AWS 자격 증명을 쓰지 않는다(AT-09). */

@@ -5,18 +5,24 @@ import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
 import com.budgeton.common.security.RoomAccessGuard;
 import com.budgeton.common.enums.RoundPhase;
+import com.budgeton.expense.service.HomeQueryService;
 import com.budgeton.room.dto.InviteResponseDto;
 import com.budgeton.room.dto.JudgedPopupDto;
 import com.budgeton.room.dto.LastRuleChangeDto;
+import com.budgeton.room.dto.MyRoomsResponseDto;
 import com.budgeton.room.dto.RoomDetailResponseDto;
 import com.budgeton.room.dto.RoomRuleDto;
 import com.budgeton.room.dto.RoundInfoDto;
 import com.budgeton.room.entity.Room;
 import com.budgeton.room.entity.RoomMember;
 import com.budgeton.room.entity.RoomTag;
+import com.budgeton.room.repository.RoomMemberRepository;
 import com.budgeton.round.calc.RoundCalendar;
+import com.budgeton.round.dto.ChallengeRecordDto;
 import com.budgeton.round.entity.MemberLimit;
+import com.budgeton.round.entity.RecordStatus;
 import com.budgeton.round.entity.Round;
+import com.budgeton.round.entity.RoundResult;
 import com.budgeton.round.repository.MemberLimitRepository;
 import com.budgeton.round.repository.RoundRepository;
 import com.budgeton.round.repository.RoundResultRepository;
@@ -29,6 +35,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +46,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class RoomQueryService {
 
+	/** 챌린지 홈의 지난 챌린지 수 */
+	private static final int RECENT_FINISHED = 4;
+
 	private final RoomAccessGuard roomAccessGuard;
+	private final RoomMemberRepository roomMemberRepository;
+	private final HomeQueryService homeQueryService;
 	private final RoundRepository roundRepository;
 	private final MemberLimitRepository memberLimitRepository;
 	private final RoundResultRepository roundResultRepository;
@@ -47,11 +62,14 @@ public class RoomQueryService {
 	private final BudgetOnProperties properties;
 	private final Clock clock;
 
-	public RoomQueryService(RoomAccessGuard roomAccessGuard, RoundRepository roundRepository,
+	public RoomQueryService(RoomAccessGuard roomAccessGuard, RoomMemberRepository roomMemberRepository,
+			HomeQueryService homeQueryService, RoundRepository roundRepository,
 			MemberLimitRepository memberLimitRepository, RoundResultRepository roundResultRepository,
 			VoteRepository voteRepository, BurnRateService burnRateService, LimitService limitService,
 			RoundCalendar roundCalendar, BudgetOnProperties properties, Clock clock) {
 		this.roomAccessGuard = roomAccessGuard;
+		this.roomMemberRepository = roomMemberRepository;
+		this.homeQueryService = homeQueryService;
 		this.roundRepository = roundRepository;
 		this.memberLimitRepository = memberLimitRepository;
 		this.roundResultRepository = roundResultRepository;
@@ -61,6 +79,29 @@ public class RoomQueryService {
 		this.roundCalendar = roundCalendar;
 		this.properties = properties;
 		this.clock = clock;
+	}
+
+	/**
+	 * ROM-02 챌린지 홈. 참여 중인 방 카드는 HOM-01과 같은 계산(HomeQueryService.cards).
+	 * 지난 챌린지는 내 결과 최근 4개(시작일 역순, 중도 포기·방 소멸 포함). left는 지금 그 방에 참여하지 않을 때 true.
+	 */
+	public MyRoomsResponseDto myRooms(Long userId) {
+		Set<Long> joinedRoomIds = roomMemberRepository.findActiveByUserId(userId).stream()
+				.map(member -> member.getRoom().getId())
+				.collect(Collectors.toSet());
+		List<ChallengeRecordDto> finished = roundResultRepository
+				.findRecentByUserId(userId, Limit.of(RECENT_FINISHED)).stream()
+				.map(result -> finishedRecord(result, joinedRoomIds))
+				.toList();
+		return new MyRoomsResponseDto(homeQueryService.cards(userId), finished);
+	}
+
+	private ChallengeRecordDto finishedRecord(RoundResult result, Set<Long> joinedRoomIds) {
+		Round round = result.getRound();
+		Room room = round.getRoom();
+		return new ChallengeRecordDto(result.getId(), room.getId(), room.getName(), round.getId(), round.getRoundNo(),
+				round.getStartDate(), round.getEndDate(), RecordStatus.of(result.getResult()), result.getBurnRate(),
+				!joinedRoomIds.contains(room.getId()));
 	}
 
 	/**

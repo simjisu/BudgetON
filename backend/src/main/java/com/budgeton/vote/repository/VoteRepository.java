@@ -29,6 +29,16 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
 			+ " order by v.closedAt desc limit 1")
 	Optional<Vote> findLastPassedRuleVote(@Param("roomId") Long roomId);
 
+	/**
+	 * 방의 통과한 투표 전부(VOT-01 투표 기록). 회차 역순 → 마감 역순.
+	 * 회차·제안자·응답을 함께 읽어 투표마다 따로 조회하지 않는다.
+	 */
+	@Query("select distinct v from Vote v join fetch v.round r left join fetch v.proposer"
+			+ " left join fetch v.ballots b left join fetch b.user"
+			+ " where r.room.id = :roomId and v.status = com.budgeton.vote.entity.VoteStatus.PASSED"
+			+ " order by r.roundNo desc, v.closedAt desc")
+	List<Vote> findPassedByRoomId(@Param("roomId") Long roomId);
+
 	/** 투표가 있는 방의 ID. 투표 행을 잠그기 전에 방 참여·회차를 확인할 때 쓴다(엔티티를 미리 읽어 두지 않게). */
 	@Query("select v.round.room.id from Vote v where v.id = :id")
 	Optional<Long> findRoomIdById(@Param("id") Long id);

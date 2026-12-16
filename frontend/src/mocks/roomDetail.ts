@@ -3,8 +3,8 @@
 // 204는 판정 대기(CHL-005·시연 버튼), 205는 판정이 끝나 2번째 기간 1일째(판정 완료 팝업 CHL-006).
 // 공개방 검색 임시 데이터의 참여할 수 있는 방(6·7)은 참여 확인(CHL-105)으로 간다. 그 밖의 번호는 없는 방이다.
 import { ApiError } from '../api/client'
-import type { CategoryLimit, MyLimit } from '../types/limit'
-import type { MemberRate, RoomDetail, RoundInfo } from '../types/room'
+import type { Category, CategoryLimit, MyLimit } from '../types/limit'
+import type { CategoryShare, MemberRate, RoomDetail, RoundInfo, ShareBucket } from '../types/room'
 import { dayFromToday, searchMockPublicRooms } from './publicRooms'
 import { seenRecordIds } from './results'
 
@@ -28,18 +28,34 @@ function round(roundId: number, roundNo: number, startIn: number): RoundInfo {
   }
 }
 
-const NO_CATEGORY: CategoryLimit[] = (
-  ['FOOD', 'TRANSPORT', 'SHOPPING', 'HOUSING_TELECOM', 'MEDICAL', 'CULTURE_LEISURE', 'GIFT', 'EDUCATION', 'ETC'] as const
-).map((category) => ({
-  category,
-  limitable: !['MEDICAL', 'GIFT', 'ETC'].includes(category),
-  spentAmount: 0,
-  limitAmount: null,
-  remainingAmount: null,
-  burnRate: null,
-}))
+const CATEGORIES: Category[] = ['FOOD', 'TRANSPORT', 'SHOPPING', 'HOUSING_TELECOM', 'MEDICAL', 'CULTURE_LEISURE', 'GIFT', 'EDUCATION', 'ETC']
 
-function myLimit(limitAmount: number, spentAmount: number, daysLeft: number | null, freeChange: boolean): MyLimit {
+/** 9개 카테고리 전부, 지출 큰 순(같으면 Category 순서). spent·limits에 없는 카테고리는 0원·한도 없음 */
+function categories(spent: Partial<Record<Category, number>>, limits: Partial<Record<Category, number>>): CategoryLimit[] {
+  return CATEGORIES.map((category) => {
+    const spentAmount = spent[category] ?? 0
+    const limitAmount = limits[category] ?? null
+    return {
+      category,
+      limitable: !['MEDICAL', 'GIFT', 'ETC'].includes(category),
+      spentAmount,
+      limitAmount,
+      remainingAmount: limitAmount === null ? null : limitAmount - spentAmount,
+      burnRate: limitAmount === null ? null : Math.round((spentAmount / limitAmount) * 10000) / 100,
+    }
+  }).sort((a, b) => b.spentAmount - a.spentAmount)
+}
+
+const shares = (ratios: Partial<Record<ShareBucket, number>>): CategoryShare[] =>
+  (Object.entries(ratios) as [ShareBucket, number][]).map(([bucket, ratio]) => ({ bucket, ratio }))
+
+function myLimit(
+  limitAmount: number,
+  spentAmount: number,
+  daysLeft: number | null,
+  freeChange: boolean,
+  categoryLimits: CategoryLimit[] = categories({}, {}),
+): MyLimit {
   const started = daysLeft !== null
   const remainingAmount = Math.max(limitAmount - spentAmount, 0)
   return {
@@ -52,7 +68,7 @@ function myLimit(limitAmount: number, spentAmount: number, daysLeft: number | nu
     burnRate: started ? Math.round((spentAmount / limitAmount) * 10000) / 100 : null,
     todayRecommended: started && daysLeft > 0 ? Math.floor(remainingAmount / daysLeft / 100) * 100 : null,
     freeChange,
-    categories: NO_CATEGORY,
+    categories: categoryLimits,
   }
 }
 
@@ -91,11 +107,11 @@ function rooms(): RoomDetail[] {
       rules: [], lastRuleChange: null,
       round: round(22, 1, -1),
       members: [
-        member(41, '도윤', -3, 12.5, { me: true }),
-        member(42, '보람', -5, 31.2, { owner: true }),
-        member(43, '한결', -4, 8),
+        member(41, '도윤', -3, 12.5, { me: true, categoryShares: shares({ TRANSPORT: 60, FOOD: 40 }) }),
+        member(42, '보람', -5, 31.2, { owner: true, categoryShares: shares({ FOOD: 45, TRANSPORT: 30, SHOPPING: 25 }) }),
+        member(43, '한결', -4, 8, { categoryShares: shares({ TRANSPORT: 100 }) }),
       ],
-      myLimit: myLimit(600_000, 75_000, 29, true),
+      myLimit: myLimit(600_000, 75_000, 29, true, categories({ TRANSPORT: 45_000, FOOD: 30_000 }, { TRANSPORT: 120_000 })),
       openVote: null, needsMyBallot: false, judgedPopup: null, demoAvailable: true,
     },
     {
@@ -105,12 +121,21 @@ function rooms(): RoomDetail[] {
       lastRuleChange: { date: dayFromToday(-6), voteType: 'RULE_CHANGE' },
       round: round(23, 2, -17),
       members: [
-        member(51, '도윤', -50, 64.3, { me: true, owner: true }),
-        member(52, '새봄', -50, 78.9),
-        member(53, '이안', -48, 93.4),
-        member(54, '누리', -20, 41),
+        member(51, '도윤', -50, 64.3, {
+          me: true, owner: true,
+          categoryShares: shares({ FOOD: 47, SHOPPING: 19, TRANSPORT: 15, CULTURE_LEISURE: 12, ETC: 7 }),
+        }),
+        member(52, '새봄', -50, 78.9, { categoryShares: shares({ FOOD: 38, HOUSING_TELECOM: 22, SHOPPING: 20, OTHERS: 12, ETC: 8 }) }),
+        member(53, '이안', -48, 93.4, { categoryShares: shares({ SHOPPING: 52, FOOD: 30, CULTURE_LEISURE: 18 }) }),
+        member(54, '누리', -20, 41, { categoryShares: shares({ FOOD: 55, TRANSPORT: 25, ETC: 20 }) }),
       ],
-      myLimit: myLimit(400_000, 257_200, 13, false),
+      myLimit: myLimit(
+        400_000, 257_200, 13, false,
+        categories(
+          { FOOD: 120_000, SHOPPING: 48_000, TRANSPORT: 39_200, CULTURE_LEISURE: 30_000, ETC: 20_000 },
+          { FOOD: 150_000, SHOPPING: 40_000, CULTURE_LEISURE: 50_000 },
+        ),
+      ),
       openVote: {
         voteId: 61, voteType: 'RULE_CHANGE', title: null, displayTitle: '방 규칙 변경: 야식 금지 → 야식은 주 1회',
         reason: '주말 야식은 한 번쯤 괜찮을 것 같아요', proposerName: '새봄', mine: false, increaseAmount: null,

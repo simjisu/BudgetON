@@ -161,6 +161,16 @@ class RoomControllerTest {
 				.andExpect(jsonPath("$.error.notFoundReason").value("ROOM"));
 	}
 
+	// ---- ROM-02 챌린지 홈
+
+	@Test
+	void 챌린지_홈을_200으로_돌려준다() throws Exception {
+		mockMvc.perform(get("/api/rooms/me").header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.joined").isArray())
+				.andExpect(jsonPath("$.data.finished").isArray());
+	}
+
 	// ---- ROM-03 방 화면
 
 	@Test

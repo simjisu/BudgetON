@@ -188,8 +188,8 @@ function RoomRow({ room, onJoin }: { room: PublicRoom; onJoin: () => void }) {
   )
 }
 
-/** 방 상태: 정원 마감 / 모집 중 · D-n / (모집 중) 진행 중 · n일째 / 판정 대기 */
-function StatusTags({ room }: { room: PublicRoom }) {
+/** 방 상태: 정원 마감 / 모집 중 · D-n / (모집 중) 진행 중 · n일째 / 판정 대기. 챌린지 홈(CHL-001)도 쓴다 */
+export function StatusTags({ room }: { room: PublicRoom }) {
   if (room.memberCount >= room.capacity) return <Tag tone="bad">정원 마감</Tag>
   switch (room.phase) {
     case 'NOT_STARTED':

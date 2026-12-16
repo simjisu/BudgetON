@@ -80,14 +80,23 @@ class WebSocketSessionTest extends WebSocketTestSupport {
 	void 닫지_못한_상태여도_revoked_연결로는_나가지_않는다() throws Exception {
 		Long me = createUser(601);
 		Fixture room = createRoom(today(), 100_000, me);
-		Client client = subscriber("token-601", room);
-		String sessionId = registry.subscribers(room.roomId()).keySet().iterator().next();
 
-		registry.markRevoked(sessionId); // close가 실패한 것과 같은 상태
-		sendRaw(room);
+		// 5초마다 도는 점검이 확인 도중에 연결을 닫을 수 있다. 그때만 새 연결로 다시 해 본다
+		Client client = null;
+		boolean stayedOpen = false;
+		for (int attempt = 0; attempt < 3 && !stayedOpen; attempt++) {
+			await(() -> registry.subscribers(room.roomId()).isEmpty());
+			client = subscriber("token-601", room);
+			String sessionId = registry.subscribers(room.roomId()).keySet().iterator().next();
 
-		assertThat(client.silent()).isTrue();
-		assertThat(client.closed).isNotDone();
+			registry.markRevoked(sessionId); // close가 실패한 것과 같은 상태
+			sendRaw(room);
+
+			assertThat(client.silent()).isTrue();
+			// 여기서 한 번만 판정한다. 뒤에서 다시 확인하면 그 사이에 점검이 돌 수 있다
+			stayedOpen = registry.subscribers(room.roomId()).containsKey(sessionId) && !client.closed.isDone();
+		}
+		assertThat(stayedOpen).as("열린 연결에서 차단을 확인").isTrue();
 		registry.sweep(Instant.now(clock));
 		assertClosedByServer(client);
 	}

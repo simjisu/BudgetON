@@ -15,6 +15,9 @@ export type NotificationSettingRequest = { notifyAll: boolean; notifyAiAlert: bo
 /** USR-03 PATCH /api/users/me/profile */
 export const updateProfile = (body: ProfileUpdateRequest) => api.patch<MeResponse>('/users/me/profile', body)
 
+/** USR-05 DELETE /api/users/me/profile-image. 사진이 없어도 200 */
+export const resetProfileImage = () => api.delete<MeResponse>('/users/me/profile-image')
+
 /** USR-06 PUT /api/users/me/notification-settings */
 export const changeNotifySettings = (body: NotificationSettingRequest) =>
   api.put<MeResponse>('/users/me/notification-settings', body)
@@ -32,5 +35,6 @@ function useMeMutation<V>(mutationFn: (variables: V) => Promise<MeResponse>) {
 }
 
 export const useUpdateProfile = () => useMeMutation(updateProfile)
+export const useResetProfileImage = () => useMeMutation<void>(resetProfileImage)
 export const useChangeNotifySettings = () => useMeMutation(changeNotifySettings)
 export const useChangeAiConsent = () => useMeMutation(changeAiConsent)

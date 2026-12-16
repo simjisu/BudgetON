@@ -1,4 +1,5 @@
-import type { MemberLevel, RoomDetail } from '../../../types/room'
+import type { Category } from '../../../types/limit'
+import type { MemberLevel, RoomDetail, ShareBucket } from '../../../types/room'
 import type { VoteType } from '../../../types/vote'
 import { INCOME_TOP } from '../public/searchQuery'
 
@@ -34,3 +35,29 @@ export function limitButtonText(room: RoomDetail) {
 export function incomeRangeText(min: number, max: number) {
   return `참여 수입 ${min / 10_000}~${max >= INCOME_TOP ? '500만+' : `${max / 10_000}만`}`
 }
+
+export const CATEGORY_LABEL: Record<Category, string> = {
+  FOOD: '식비',
+  TRANSPORT: '교통',
+  SHOPPING: '쇼핑',
+  HOUSING_TELECOM: '주거+통신',
+  MEDICAL: '의료',
+  CULTURE_LEISURE: '문화+여가',
+  GIFT: '선물',
+  EDUCATION: '교육',
+  ETC: '기타',
+}
+
+/** 사람별 소비 구성 7묶음. 색은 묶음마다 고정(--c1~c7) */
+export const BUCKET: Record<ShareBucket, { label: string; color: string }> = {
+  FOOD: { label: '식비', color: 'var(--c1)' },
+  HOUSING_TELECOM: { label: '주거+통신', color: 'var(--c2)' },
+  TRANSPORT: { label: '교통', color: 'var(--c3)' },
+  SHOPPING: { label: '쇼핑', color: 'var(--c4)' },
+  CULTURE_LEISURE: { label: '문화+여가', color: 'var(--c5)' },
+  ETC: { label: '기타', color: 'var(--c6)' },
+  OTHERS: { label: '그 외', color: 'var(--c7)' },
+}
+
+/** 차트 색 7개를 차례대로 */
+export const chartColor = (index: number) => `var(--c${(index % 7) + 1})`

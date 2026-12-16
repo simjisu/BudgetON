@@ -1,0 +1,50 @@
+# 배포 서버(EC2) 전용. 로컬 개발은 저장소 최상위의 docker-compose.yml을 그대로 쓴다.
+#
+#   빌드·실행(저장소 최상위에서):
+#     export VITE_COGNITO_USER_POOL_ID=... VITE_COGNITO_CLIENT_ID=...
+#     docker compose -f deploy/docker-compose.yml up -d --build
+#
+#   미리 만들 것: CloudWatch 로그 그룹 /budgeton/backend, /budgeton/nginx (보존 30일),
+#                Parameter Store /budgeton/ 아래 설정값
+name: budgeton-deploy
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    # ports를 두지 않는다. 밖에서는 Nginx를 거쳐야만 들어온다(전달 헤더를 믿는 조건).
+    expose:
+      - "8080"
+    environment:
+      TZ: Asia/Seoul
+      SPRING_CONFIG_IMPORT: "aws-parameterstore:/budgeton/"
+      # Nginx가 보낸 X-Forwarded-Proto를 믿는다(HTTPS를 Nginx에서 끝낼 때 WebSocket 403 방지)
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /budgeton/backend
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: deploy/nginx/Dockerfile
+      args:
+        VITE_AWS_REGION: ${VITE_AWS_REGION:-us-east-1}
+        VITE_COGNITO_USER_POOL_ID: ${VITE_COGNITO_USER_POOL_ID:?VITE_COGNITO_USER_POOL_ID를 넣어 주세요}
+        VITE_COGNITO_CLIENT_ID: ${VITE_COGNITO_CLIENT_ID:?VITE_COGNITO_CLIENT_ID를 넣어 주세요}
+    ports:
+      - "80:80"
+    environment:
+      TZ: Asia/Seoul
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /budgeton/nginx
+    depends_on:
+      - backend
+    restart: unless-stopped

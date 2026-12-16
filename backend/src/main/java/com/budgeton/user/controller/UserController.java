@@ -5,12 +5,14 @@ import com.budgeton.common.security.CurrentUser;
 import com.budgeton.common.security.LoginUser;
 import com.budgeton.user.dto.MeResponseDto;
 import com.budgeton.user.dto.UserRegisterRequestDto;
+import com.budgeton.user.service.ProfileImageService;
 import com.budgeton.user.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,8 +25,11 @@ public class UserController {
 
 	private final UserService userService;
 
-	public UserController(UserService userService) {
+	private final ProfileImageService profileImageService;
+
+	public UserController(UserService userService, ProfileImageService profileImageService) {
 		this.userService = userService;
+		this.profileImageService = profileImageService;
 	}
 
 	/**
@@ -42,6 +47,13 @@ public class UserController {
 	/** USR-02 내 정보 → 200 */
 	@GetMapping("/me")
 	public ApiResultDto<MeResponseDto> me(@LoginUser CurrentUser user) {
+		return ApiResultDto.ok(userService.getMe(user.userId()));
+	}
+
+	/** USR-05 기본 이미지로 → 200. 삭제가 커밋된 뒤의 내 정보를 돌려준다. */
+	@DeleteMapping("/me/profile-image")
+	public ApiResultDto<MeResponseDto> deleteProfileImage(@LoginUser CurrentUser user) {
+		profileImageService.delete(user.userId());
 		return ApiResultDto.ok(userService.getMe(user.userId()));
 	}
 }
