@@ -51,3 +51,16 @@ export type VoteBox = {
   /** 회차 역순 */
   passedByRound: VoteHistory[]
 }
+
+/** VOT-02 요청(VoteCreateRequestDto). 빈 제목·사유는 보내지 않는다(서버가 기본 문구로 채움) */
+export type VoteCreateRequest = {
+  voteType: VoteType
+  title?: string
+  reason?: string
+  /** LIMIT_UP: 요청 한도(지금 한도보다 커야 함) */
+  requestedLimit?: number
+  /** RULE_CHANGE: 바꿀 규칙 */
+  ruleId?: number
+  /** RULE_CHANGE·RULE_ADD: 새 규칙(1~40자) */
+  newRule?: string
+}

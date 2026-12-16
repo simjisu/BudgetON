@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router'
+import { judgeRound } from '../../../api/demoApi'
 import type { RoomDetail } from '../../../types/room'
-import { BTN, BTN_SM, GHOST } from '../public/styles'
+import { BTN, GHOST } from '../public/styles'
+import DemoButton from './DemoButton'
 
 /** 모래시계 (레퍼런스 HTML의 판정 대기 그림) */
 function Hourglass() {
@@ -12,8 +14,7 @@ function Hourglass() {
 }
 
 /**
- * CHL-005 판정 대기 잠금. 닫을 수 없고(✕·Esc 없음) '챌린지 목록으로'만 있다.
- * 시연 버튼 '판정 완료하기'(DEM-02) 연결은 시연 API가 합쳐지면 한다.
+ * CHL-005 판정 대기 잠금. 닫을 수 없고(✕·Esc 없음) '챌린지 목록으로'만 있다. 뒤 화면은 RoomPage가 inert로 막는다.
  */
 export default function JudgeLockOverlay({ room }: { room: RoomDetail }) {
   const navigate = useNavigate()
@@ -45,9 +46,7 @@ export default function JudgeLockOverlay({ room }: { room: RoomDetail }) {
         {room.demoAvailable && (
           <div className="flex w-full flex-wrap items-center gap-2.5 rounded-[14px] border border-dashed border-line px-4 py-3 text-[13px] text-muted">
             시연용 계정 전용
-            <button type="button" className={`${BTN_SM} ${GHOST}`}>
-              판정 완료하기
-            </button>
+            <DemoButton label="판정 완료하기" action={() => judgeRound(room.round.roundId)} />
             <span>실제로는 서버가 자동으로 판정해요</span>
           </div>
         )}

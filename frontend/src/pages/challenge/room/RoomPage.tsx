@@ -1,17 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { getRoomDetail } from '../../../api/roomApi'
 import ErrorPage from '../../status/ErrorPage'
 import NotFoundPage from '../../status/NotFoundPage'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
 import JudgedPopup from './JudgedPopup'
+import LimitChangeModal from './LimitChangeModal'
 import JudgeLockOverlay from './JudgeLockOverlay'
 import ProgressTop, { DemoBox } from './ProgressTop'
 import RecruitingView from './RecruitingView'
 import RoomHeader from './RoomHeader'
 import RoomTabs from './RoomTabs'
+import RuleProposeModal from './RuleProposeModal'
+import ProposePickModal from './ProposePickModal'
+import type { ProposeKind } from './ProposePickModal'
+import VoteModal from './VoteModal'
+
+/** 방 화면 위에 띄운 팝업: 투표함(CHL-107) · 투표 올리기 선택(CHL-108) · 한도 변경(CHL-109) · 규칙 변경 제안(CHL-110) */
+type Dialog = 'vote' | 'pick' | ProposeKind | null
 
 const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사라진 방일 수도 있어요.'
 
@@ -21,6 +29,9 @@ export default function RoomPage() {
   const location = useLocation()
   const [joinedRoomId, setJoinedRoomId] = useState<number | null>(null)
   const [closedRecordId, setClosedRecordId] = useState<number | null>(null)
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const [autoOpenedRoomId, setAutoOpenedRoomId] = useState<number | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
   const roomId = Number(useParams().roomId)
   const validId = Number.isInteger(roomId) && roomId > 0
   const { data: room, error, refetch } = useQuery({
@@ -28,6 +39,23 @@ export default function RoomPage() {
     queryFn: () => getRoomDetail(roomId),
     enabled: validId,
   })
+
+  // 들어올 때 한 번: 내 표가 필요하거나(needsMyBallot) 알림에서 '?open=vote'로 왔으면 투표함을 연다.
+  // (effect 대신 그리는 중에 정한다 — React 문서 '이전 값과 비교해 state 바꾸기')
+  const fromLink = searchParams.get('open') === 'vote'
+  if (room && autoOpenedRoomId !== roomId) {
+    setAutoOpenedRoomId(roomId)
+    if (room.openVote && (room.needsMyBallot || fromLink)) setDialog('vote')
+  }
+  // 투표가 끝나 사라지면 닫힌 상태로 돌려 둔다(다음 투표가 저절로 열리지 않게)
+  if (dialog === 'vote' && room && !room.openVote) setDialog(null)
+
+  // 연 뒤에는 주소에서 open을 지워 새로고침 때 다시 열리지 않게 한다.
+  useEffect(() => {
+    if (!room || !fromLink) return
+    searchParams.delete('open')
+    setSearchParams(searchParams, { replace: true })
+  }, [room, fromLink, searchParams, setSearchParams])
 
   const notFound = !validId || (error instanceof ApiError && error.code === 'ROOM_NOT_FOUND')
   if (notFound) {
@@ -52,19 +80,31 @@ export default function RoomPage() {
 
   const { phase } = room.round
   const popup = room.judgedPopup
+  const awaiting = phase === 'AWAITING_JUDGEMENT'
   return (
     <>
-      <RoomHeader room={room} />
-      {phase === 'NOT_STARTED' ? (
-        <RecruitingView room={room} />
-      ) : (
-        <>
-          <ProgressTop room={room} />
-          <RoomTabs room={room} />
-          {room.demoAvailable && <DemoBox />}
-        </>
+      {/* 판정 대기면 잠금 팝업 뒤 화면을 Tab 키로도 누를 수 없게 막는다 */}
+      <div inert={awaiting}>
+        <RoomHeader room={room} onChangeLimit={() => setDialog('limit')} />
+        {phase === 'NOT_STARTED' ? (
+          <RecruitingView room={room} />
+        ) : (
+          <>
+            <ProgressTop room={room} onOpenVoteBox={() => setDialog(room.openVote ? 'vote' : 'pick')} />
+            <RoomTabs room={room} onChangeLimit={() => setDialog('limit')} />
+            {room.demoAvailable && <DemoBox roundId={room.round.roundId} />}
+          </>
+        )}
+      </div>
+      {awaiting && <JudgeLockOverlay room={room} />}
+      {!awaiting && dialog === 'vote' && room.openVote && (
+        <VoteModal room={room} vote={room.openVote} onClose={() => setDialog(null)} />
       )}
-      {phase === 'AWAITING_JUDGEMENT' && <JudgeLockOverlay room={room} />}
+      {!awaiting && dialog === 'pick' && (
+        <ProposePickModal room={room} onPick={setDialog} onClose={() => setDialog(null)} />
+      )}
+      {!awaiting && dialog === 'limit' && <LimitChangeModal room={room} onClose={() => setDialog(null)} />}
+      {!awaiting && dialog === 'rule' && <RuleProposeModal room={room} onClose={() => setDialog(null)} />}
       {popup && popup.recordId !== closedRecordId && (
         <JudgedPopup roomName={room.name} popup={popup} onClosed={() => setClosedRecordId(popup.recordId)} />
       )}

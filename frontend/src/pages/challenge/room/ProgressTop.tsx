@@ -1,13 +1,13 @@
+import { endRound } from '../../../api/demoApi'
 import type { RoomDetail } from '../../../types/room'
 import { won } from '../entry/entryText'
-import { BTN_SM, CARD, GHOST } from '../public/styles'
+import { CARD } from '../public/styles'
+import DemoButton from './DemoButton'
 import { Avatar, BallotBoxIcon, Ring } from './parts'
 import { LEVEL, hoursUntil, pctText } from './roomText'
 
-// 투표함(CHL-107·108)과 시연 버튼(DEM-01) 연결은 그 기능을 만들 때 한다.
-
 /** CHL-004 진행 중 위쪽: 기간·내 소진율, 참여자 상태, 내 한도, 투표함 */
-export default function ProgressTop({ room }: { room: RoomDetail }) {
+export default function ProgressTop({ room, onOpenVoteBox }: { room: RoomDetail; onOpenVoteBox: () => void }) {
   const { round, myLimit, openVote } = room
   const dayNo = round.dayNo ?? 0
   const progress = round.progressRate ?? 0
@@ -73,6 +73,7 @@ export default function ProgressTop({ room }: { room: RoomDetail }) {
       </div>
       <button
         type="button"
+        onClick={onOpenVoteBox}
         className="flex flex-[0_0_200px] flex-col items-center justify-center gap-1 rounded-[20px] border border-line bg-accent-soft p-3.5 shadow-card"
       >
         <BallotBoxIcon active={!!openVote} />
@@ -86,13 +87,11 @@ export default function ProgressTop({ room }: { room: RoomDetail }) {
 }
 
 /** 시연 박스(시연용 계정만). 참여자 현황 카드 아래에 둔다 */
-export function DemoBox() {
+export function DemoBox({ roundId }: { roundId: number }) {
   return (
     <div className="flex flex-wrap items-center gap-2.5 rounded-[14px] border border-dashed border-line px-4 py-3 text-[13px] text-muted">
       시연용 계정 전용
-      <button type="button" className={`${BTN_SM} ${GHOST}`}>
-        이 기간 종료하기 (판정 대기)
-      </button>
+      <DemoButton label="이 기간 종료하기 (판정 대기)" action={() => endRound(roundId)} />
       <span>실제 서비스에서는 30일이 지나면 자동으로 판정 대기로 바뀌어요.</span>
     </div>
   )
