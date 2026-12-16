@@ -222,6 +222,7 @@ class RoomLeaveTest {
 		assertThat(notifications(NotificationType.ROOM_DISSOLVED)).singleElement().satisfies(event -> {
 			assertThat(event.userIds()).containsExactly(friend.getId());
 			assertThat(event.body()).contains("참여자가 나가서");
+			assertThat(event.detail()).contains("이번 기간은 기록에 '방 소멸'로 남고");
 		});
 		// 방이 사라지면 방장 승계는 하지 않는다
 		assertThat(notifications(NotificationType.OWNER_CHANGED)).isEmpty();
@@ -252,19 +253,21 @@ class RoomLeaveTest {
 	}
 
 	@Test
-	void 시작_전에는_한_명이_남아도_방을_남기고_방장을_넘긴다() {
+	void 시작_전에_두_명_중_한_명이_나가면_방이_사라지고_남은_사람은_기록_없이_알림만_받는다() {
 		Round round = room(today.plusDays(3), me, friend);
 
 		leave(me, round);
 
-		assertThat(reloadRoom(round).getStatus()).isEqualTo(RoomStatus.ACTIVE);
+		assertThat(reloadRoom(round).getStatus()).isEqualTo(RoomStatus.DISSOLVED);
 		assertThat(results(round)).isEmpty();
 		RoomMember remaining = lastMember(round, friend);
-		assertThat(remaining.isActive()).isTrue();
-		assertThat(remaining.isOwner()).isTrue();
-		assertThat(notifications(NotificationType.OWNER_CHANGED)).singleElement()
-				.extracting(NotificationEvent::userIds).isEqualTo(List.of(friend.getId()));
-		assertThat(notifications(NotificationType.ROOM_DISSOLVED)).isEmpty();
+		assertThat(remaining.isActive()).isFalse();
+		assertThat(remaining.getLeaveType()).isEqualTo(LeaveType.DISSOLVED);
+		assertThat(notifications(NotificationType.ROOM_DISSOLVED)).singleElement().satisfies(event -> {
+			assertThat(event.userIds()).containsExactly(friend.getId());
+			assertThat(event.detail()).doesNotContain("기록에 '방 소멸'로 남고");
+		});
+		assertThat(notifications(NotificationType.OWNER_CHANGED)).isEmpty();
 	}
 
 	@Test
@@ -294,6 +297,34 @@ class RoomLeaveTest {
 			assertThat(event.userIds()).containsExactlyInAnyOrder(friend.getId(), third.getId());
 			assertThat(event.body()).contains("제안자가 나가 투표가 무효가 됐어요");
 		});
+	}
+
+	@Test
+	void 방이_사라지면_내가_올린_한도_올리기_투표도_회차_종료_무효로_닫고_투표_알림은_보내지_않는다() {
+		Round round = room(today.minusDays(10), friend, me);
+		Vote vote = Vote.openLimitUp(round, me, null, "경조사", 400_000L, 100_000L, (short) 2, now);
+		vote.addBallot(me, BallotChoice.YES, now);
+		voteRepository.save(vote);
+
+		leave(me, round);
+
+		assertThat(voteRepository.findById(vote.getId()).orElseThrow().getStatus())
+				.isEqualTo(VoteStatus.INVALID_ROUND_END);
+		assertThat(notifications(NotificationType.VOTE)).isEmpty();
+		assertThat(notifications(NotificationType.ROOM_DISSOLVED)).hasSize(1);
+	}
+
+	@Test
+	void 방이_사라지면_다른_사람이_올린_투표도_회차_종료_무효로_닫고_투표_알림은_보내지_않는다() {
+		Round round = room(today.minusDays(10), friend, me);
+		Vote vote = voteRepository.save(Vote.openRuleAdd(round, friend, null, "더해요", "커피 금지", (short) 2, now));
+
+		leave(me, round);
+
+		assertThat(voteRepository.findById(vote.getId()).orElseThrow().getStatus())
+				.isEqualTo(VoteStatus.INVALID_ROUND_END);
+		assertThat(notifications(NotificationType.VOTE)).isEmpty();
+		assertThat(notifications(NotificationType.ROOM_DISSOLVED)).hasSize(1);
 	}
 
 	@Test

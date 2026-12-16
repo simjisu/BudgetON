@@ -103,10 +103,10 @@ public class RoomLeaveService {
 
 	/**
 	 * ROM-06. 순서: 방 FOR UPDATE → 참여 확인(ROOM_NOT_FOUND) → 회차 FOR SHARE(판정과 겹치지 않게) → 판정 대기(ROUND_JUDGING)
-	 * → 진행 중이면 그 시점 값으로 ABANDONED 결과 → 나가기(LEFT) → 내 한도 올리기 투표 무효(남은 사람에게 VOTE 알림)
-	 * → 남은 사람 수에 따라 방 소멸 또는 방장 승계 → 커밋 뒤 방 소진율 갱신(BurnRateChangedEvent).
-	 * 방 소멸: 아무도 안 남으면 소멸. 한 명 남으면 진행 중일 때만 소멸하고 남은 사람에게 DISSOLVED 결과·ROOM_DISSOLVED 알림
-	 * (시작 전에는 방을 남겨 다른 사람을 기다린다). 방이 사라지면 방장 승계는 하지 않는다. 내 가계부는 그대로 둔다.
+	 * → 진행 중이면 그 시점 값으로 ABANDONED 결과 → 나가기(LEFT) → 남은 사람 수에 따라 방 소멸 또는
+	 * (내 한도 올리기 투표 무효·남은 사람에게 VOTE 알림 → 방장 승계) → 커밋 뒤 방 소진율 갱신(BurnRateChangedEvent).
+	 * 방 소멸: 시작 전후 상관없이 0~1명 남으면 소멸. 진행 중 투표는 알림 없이 회차 종료 무효. 남은 사람에게 ROOM_DISSOLVED 알림,
+	 * 진행 중이었으면 DISSOLVED 결과도 남긴다(시작 전이면 기록 없음). 방이 사라지면 방장 승계는 하지 않는다. 내 가계부는 그대로 둔다.
 	 */
 	@Transactional
 	public void leave(Long userId, Long roomId) {
@@ -125,35 +125,40 @@ public class RoomLeaveService {
 		}
 		me.leave(LeaveType.LEFT, now);
 		entityManager.flush();
-		voteService.invalidateByProposerLeft(round, userId, now);
 
 		Room room = me.getRoom();
 		List<RoomMember> remaining = roomMemberRepository.findActiveByRoomId(roomId);
-		if (remaining.isEmpty() || (started && remaining.size() == 1)) {
-			dissolve(room, round, remaining, now);
-		} else if (me.isOwner()) {
-			// 나간 방장의 표시를 먼저 지운다(방장 이름 조회가 가장 최근 방장 표시를 읽음)
-			me.releaseOwner();
-			entityManager.flush();
-			RoomMember successor = remaining.get(0); // 참여한 순서대로 온다
-			successor.becomeOwner();
-			eventPublisher.publishEvent(notificationMessageFactory.ownerSucceeded(successor.getUser().getId(), roomId,
-					round.getId(), room.getName()));
+		if (remaining.size() <= 1) {
+			voteService.invalidateByRoomDissolved(round, now);
+			dissolve(room, round, remaining, started, now);
+		} else {
+			voteService.invalidateByProposerLeft(round, userId, now);
+			if (me.isOwner()) {
+				// 나간 방장의 표시를 먼저 지운다(방장 이름 조회가 가장 최근 방장 표시를 읽음)
+				me.releaseOwner();
+				entityManager.flush();
+				RoomMember successor = remaining.get(0); // 참여한 순서대로 온다
+				successor.becomeOwner();
+				eventPublisher.publishEvent(notificationMessageFactory.ownerSucceeded(successor.getUser().getId(),
+						roomId, round.getId(), room.getName()));
+			}
 		}
 		eventPublisher.publishEvent(new BurnRateChangedEvent(roomId, round.getId()));
 	}
 
-	/** 방 소멸: 남은 사람(0~1명)은 그 회차를 DISSOLVED 결과로 남기고 방에서 빠지며 알림을 받는다. */
-	private void dissolve(Room room, Round round, List<RoomMember> remaining, OffsetDateTime now) {
+	/** 방 소멸: 남은 사람(0~1명)은 방에서 빠지며 알림을 받는다. 진행 중이었으면(recorded) 그 회차를 DISSOLVED 결과로 남긴다. */
+	private void dissolve(Room room, Round round, List<RoomMember> remaining, boolean recorded, OffsetDateTime now) {
 		room.dissolve(now);
 		for (RoomMember member : remaining) {
-			roundResultRepository.save(snapshot(round, member, ResultType.DISSOLVED, now));
+			if (recorded) {
+				roundResultRepository.save(snapshot(round, member, ResultType.DISSOLVED, now));
+			}
 			member.leave(LeaveType.DISSOLVED, now);
 		}
 		if (!remaining.isEmpty()) {
 			eventPublisher.publishEvent(notificationMessageFactory.roomDissolved(
 					remaining.stream().map(member -> member.getUser().getId()).toList(), room.getId(), round.getId(),
-					room.getName(), true));
+					room.getName(), true, recorded));
 		}
 	}
 

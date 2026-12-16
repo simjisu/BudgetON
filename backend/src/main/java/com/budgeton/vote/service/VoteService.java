@@ -288,6 +288,15 @@ public class VoteService {
 	}
 
 	/**
+	 * 방이 사라질 때(ROM-06, USR-10) 진행 중 투표를 무효(회차 종료)로 끝낸다. 투표 알림은 보내지 않는다(방 소멸 알림만 간다).
+	 * 방을 잠근 쪽의 트랜잭션 안에서 부른다.
+	 */
+	public void invalidateByRoomDissolved(Round round, OffsetDateTime now) {
+		voteRepository.findOpenByRoundId(round.getId())
+				.ifPresent(vote -> vote.close(VoteStatus.INVALID_ROUND_END, now));
+	}
+
+	/**
 	 * 제안자가 방을 나갈 때(ROM-06, USR-10) 그 사람이 올린 진행 중 한도 올리기 투표를 무효로 끝내고 남은 참여자에게 알린다.
 	 * 방 규칙 투표는 그대로 둔다. 방·회차를 잠근 쪽의 트랜잭션 안에서, 제안자를 나가게 한 뒤에 부른다(알림 대상이 남은 사람).
 	 */
