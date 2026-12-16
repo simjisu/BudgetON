@@ -8,6 +8,7 @@ import NotFoundPage from '../../status/NotFoundPage'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
 import JudgedPopup from './JudgedPopup'
 import LimitChangeModal from './LimitChangeModal'
+import LimitEditModal from './LimitEditModal'
 import JudgeLockOverlay from './JudgeLockOverlay'
 import ProgressTop, { DemoBox } from './ProgressTop'
 import RecruitingView from './RecruitingView'
@@ -18,8 +19,8 @@ import ProposePickModal from './ProposePickModal'
 import type { ProposeKind } from './ProposePickModal'
 import VoteModal from './VoteModal'
 
-/** 방 화면 위에 띄운 팝업: 투표함(CHL-107) · 투표 올리기 선택(CHL-108) · 한도 변경(CHL-109) · 규칙 변경 제안(CHL-110) */
-type Dialog = 'vote' | 'pick' | ProposeKind | null
+/** 방 화면 위에 띄운 팝업: 투표함(CHL-107) · 투표 올리기 선택(CHL-108) · 한도 다시 설정(CHL-103) · 한도 변경(CHL-109) · 규칙 변경 제안(CHL-110) */
+type Dialog = 'vote' | 'pick' | 'edit' | ProposeKind | null
 
 const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사라진 방일 수도 있어요.'
 
@@ -77,6 +78,8 @@ export default function RoomPage() {
   }
   if (error) return <ErrorPage onRetry={() => void refetch()} />
   if (!room) return null
+  // 시작 전과 시작 후 72시간 안은 다시 설정(CHL-103), 그 뒤는 내 한도 변경(CHL-109)
+  const openLimit = () => setDialog(room.round.phase === 'NOT_STARTED' || room.round.freeChange ? 'edit' : 'limit')
 
   const { phase } = room.round
   const popup = room.judgedPopup
@@ -85,13 +88,13 @@ export default function RoomPage() {
     <>
       {/* 판정 대기면 잠금 팝업 뒤 화면을 Tab 키로도 누를 수 없게 막는다 */}
       <div inert={awaiting}>
-        <RoomHeader room={room} onChangeLimit={() => setDialog('limit')} />
+        <RoomHeader room={room} onChangeLimit={openLimit} />
         {phase === 'NOT_STARTED' ? (
-          <RecruitingView room={room} />
+          <RecruitingView room={room} onEditLimit={openLimit} />
         ) : (
           <>
             <ProgressTop room={room} onOpenVoteBox={() => setDialog(room.openVote ? 'vote' : 'pick')} />
-            <RoomTabs room={room} onChangeLimit={() => setDialog('limit')} />
+            <RoomTabs room={room} onChangeLimit={openLimit} />
             {room.demoAvailable && <DemoBox roundId={room.round.roundId} />}
           </>
         )}
@@ -102,6 +105,13 @@ export default function RoomPage() {
       )}
       {!awaiting && dialog === 'pick' && (
         <ProposePickModal room={room} onPick={setDialog} onClose={() => setDialog(null)} />
+      )}
+      {!awaiting && dialog === 'edit' && (
+        <LimitEditModal
+          room={room}
+          onLocked={() => setDialog(room.limitMethod === 'FIXED' ? null : 'limit')}
+          onClose={() => setDialog(null)}
+        />
       )}
       {!awaiting && dialog === 'limit' && <LimitChangeModal room={room} onClose={() => setDialog(null)} />}
       {!awaiting && dialog === 'rule' && <RuleProposeModal room={room} onClose={() => setDialog(null)} />}

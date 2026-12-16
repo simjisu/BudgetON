@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { limitReference } from '../../../api/limitApi'
 import { useToast } from '../../../components/toast/toastContext'
-import type { Category, MyLimitRequest } from '../../../types/limit'
+import type { Category, MyLimit, MyLimitRequest } from '../../../types/limit'
 import type { LimitMethod } from '../../../types/publicRoom'
 import { INCOME_TOP, rangeLabel } from '../public/searchQuery'
 import { BTN, INPUT, LABEL, METHOD_LABEL, PRIMARY } from '../public/styles'
@@ -19,36 +19,44 @@ export type LimitRoom = {
   incomeMax: number | null
 }
 
-/** make: 방 만들기 2단계 · join: 참여 전 */
-type Mode = 'make' | 'join'
+/** make: 방 만들기 2단계 · join: 참여 전 · edit: 방 화면의 '내 한도 다시 설정'(시작 전, 시작 후 72시간 안) */
+type Mode = 'make' | 'join' | 'edit'
 
-const TITLE: Record<Mode, string> = { make: '2단계 · 내 한도 설정', join: '참여 전 · 내 한도 설정' }
-const OK: Record<Mode, string> = { make: '방 만들기 완료', join: '설정 완료' }
-const BUSY: Record<Mode, string> = { make: '만드는 중…', join: '참여하는 중…' }
+const TITLE: Record<Mode, string> = { make: '2단계 · 내 한도 설정', join: '참여 전 · 내 한도 설정', edit: '내 한도 다시 설정' }
+const OK: Record<Mode, string> = { make: '방 만들기 완료', join: '설정 완료', edit: '저장' }
+const BUSY: Record<Mode, string> = { make: '만드는 중…', join: '참여하는 중…', edit: '저장하는 중…' }
 
 type Props = {
   mode: Mode
   room: LimitRoom
-  /** 서버에 저장(ROM-01 또는 JON-03)하고 방 ID를 돌려준다. */
+  /** edit: 지금 내 한도(입력란을 채워 둔다) */
+  initial?: MyLimit
+  /** edit: 시작 후 72시간 중 남은 시간. 시작 전이면 0 */
+  freeHours?: number
+  /** 서버에 저장(ROM-01·JON-03·LIM-02)하고 방 ID를 돌려준다. */
   submit: (myLimit: MyLimitRequest) => Promise<{ roomId: number }>
   onDone: (roomId: number) => void
-  onBack: () => void
+  onBack?: () => void
   onClose: () => void
 }
 
 const digits = (value: string) => value.replace(/\D/g, '')
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max)
 
-/** CHL-103 내 한도 설정 (방 만들기 2단계·참여 전) */
-export default function MyLimitModal({ mode, room, submit, onDone, onBack, onClose }: Props) {
+/** CHL-103 내 한도 설정 (방 만들기 2단계·참여 전·다시 설정) */
+export default function MyLimitModal({ mode, room, initial, freeHours = 0, submit, onDone, onBack, onClose }: Props) {
   const toast = useToast()
   const fixedRoom = room.limitMethod === 'FIXED'
-  const [hasIncome, setHasIncome] = useState(true)
-  const [income, setIncome] = useState('')
-  const [ratio, setRatio] = useState(70)
-  const [ratioText, setRatioText] = useState('70')
-  const [direct, setDirect] = useState('')
-  const [categories, setCategories] = useState<Partial<Record<Category, string>>>({})
+  const [hasIncome, setHasIncome] = useState(initial?.limitMode !== 'DIRECT')
+  const [income, setIncome] = useState(initial?.baseIncome ? String(initial.baseIncome) : '')
+  const [ratio, setRatio] = useState(initial?.ratio ?? 70)
+  const [ratioText, setRatioText] = useState(String(initial?.ratio ?? 70))
+  const [direct, setDirect] = useState(initial?.limitMode === 'DIRECT' ? String(initial.limitAmount) : '')
+  const [categories, setCategories] = useState<Partial<Record<Category, string>>>(() =>
+    Object.fromEntries(
+      (initial?.categories ?? []).filter((c) => c.limitAmount !== null).map((c) => [c.category, String(c.limitAmount)]),
+    ),
+  )
   const [error, setError] = useState('')
   const { data: ref } = useQuery({ queryKey: ['limitReference'], queryFn: limitReference })
   const mutation = useMutation({ mutationFn: submit, onSuccess: ({ roomId }) => onDone(roomId) })
@@ -154,6 +162,11 @@ export default function MyLimitModal({ mode, room, submit, onDone, onBack, onClo
   return (
     <Modal title={TITLE[mode]} onClose={onClose} onBack={onBack}>
       {mode === 'make' && <Steps on={2} />}
+      {mode === 'edit' && freeHours > 0 && (
+        <div className={NOTICE}>
+          시작 후 72시간 안이라 투표 없이 바꿀 수 있어요 · <b>{freeHours}시간 남음</b> · 저장하면 이번 기간에 바로 적용돼요
+        </div>
+      )}
       <div className={NOTICE}>
         <b>{room.name}</b> · {METHOD_LABEL[room.limitMethod]} ·{' '}
         {fixedRoom
@@ -280,9 +293,11 @@ export default function MyLimitModal({ mode, room, submit, onDone, onBack, onClo
           </div>
         ))}
       </div>
-      <div className="text-[12px] text-muted">
-        챌린지 참여 전에 꼭 정해야 해요 · 시작 후 72시간이 지나면 낮추기만 바로, 올리기는 투표가 필요해요
-      </div>
+      {mode !== 'edit' && (
+        <div className="text-[12px] text-muted">
+          챌린지 참여 전에 꼭 정해야 해요 · 시작 후 72시간이 지나면 낮추기만 바로, 올리기는 투표가 필요해요
+        </div>
+      )}
       <div className={ERR}>{error || serverError}</div>
       <button
         type="button"
