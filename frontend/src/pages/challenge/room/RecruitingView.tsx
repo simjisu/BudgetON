@@ -5,7 +5,7 @@ import { MemberList } from './parts'
 import RulesCard from './RulesCard'
 
 /** CHL-003 모집 중(시작 전): 방 규칙, D-day·시작일, 내 한도, 참여자 */
-export default function RecruitingView({ room }: { room: RoomDetail }) {
+export default function RecruitingView({ room, onEditLimit }: { room: RoomDetail; onEditLimit: () => void }) {
   const { round } = room
   return (
     <>
@@ -25,8 +25,7 @@ export default function RecruitingView({ room }: { room: RoomDetail }) {
             <span className="text-[12px] text-muted">내 한도</span>
             <span className="text-[19px] font-bold tracking-[-0.3px] tabular-nums">{won(room.myLimit.limitAmount)}</span>
           </div>
-          {/* CHL-103 연결은 다음 작업 */}
-          <button type="button" className={`${BTN_SM} ${GHOST}`}>
+          <button type="button" className={`${BTN_SM} ${GHOST}`} onClick={onEditLimit}>
             내 한도 다시 설정
           </button>
         </div>

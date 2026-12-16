@@ -8,6 +8,7 @@ import NotFoundPage from '../../status/NotFoundPage'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
 import JudgedPopup from './JudgedPopup'
 import LimitChangeModal from './LimitChangeModal'
+import LimitEditModal from './LimitEditModal'
 import JudgeLockOverlay from './JudgeLockOverlay'
 import ProgressTop, { DemoBox } from './ProgressTop'
 import RecruitingView from './RecruitingView'
@@ -19,8 +20,8 @@ import ProposePickModal from './ProposePickModal'
 import type { ProposeKind } from './ProposePickModal'
 import VoteModal from './VoteModal'
 
-/** 방 화면 위에 띄운 팝업: 투표함(CHL-107) · 투표 올리기 선택(CHL-108) · 한도 변경(CHL-109) · 규칙 변경 제안(CHL-110) */
-type Dialog = 'vote' | 'pick' | ProposeKind | null
+/** 방 화면 위에 띄운 팝업: 투표함(CHL-107) · 투표 올리기 선택(CHL-108) · 한도 다시 설정(CHL-103) · 한도 변경(CHL-109) · 규칙 변경 제안(CHL-110) */
+type Dialog = 'vote' | 'pick' | 'edit' | 'renew' | ProposeKind | null
 
 const NOT_MEMBER = '참여한 방만 볼 수 있어요. 이미 나갔거나 사라진 방일 수도 있어요.'
 
@@ -42,12 +43,17 @@ export default function RoomPage() {
   })
   useRoomLive(roomId, room?.round.phase === 'IN_PROGRESS')
 
-  // 들어올 때 한 번: 내 표가 필요하거나(needsMyBallot) 알림에서 '?open=vote'로 왔으면 투표함을 연다.
+  // 들어올 때 한 번: 알림에서 '?open=limit'(LIMIT_RENEW '내 한도 바꾸기')로 왔고 아직 투표 없이 바꿀 수 있으면
+  // '다음 기간 한도 정하기'를, 내 표가 필요하거나(needsMyBallot) '?open=vote'로 왔으면 투표함을 연다.
+  // 그사이 72시간이 지났으면 팝업 없이 방 화면만 보인다(그 순간 이동 대상은 ROOM이었을 것, 09_알림명세).
   // (effect 대신 그리는 중에 정한다 — React 문서 '이전 값과 비교해 state 바꾸기')
-  const fromLink = searchParams.get('open') === 'vote'
+  const open = searchParams.get('open')
+  const fromLink = open === 'vote' || open === 'limit'
   if (room && autoOpenedRoomId !== roomId) {
     setAutoOpenedRoomId(roomId)
-    if (room.openVote && (room.needsMyBallot || fromLink)) setDialog('vote')
+    const canEditLimit = room.round.phase === 'NOT_STARTED' || room.round.freeChange
+    if (open === 'limit' && canEditLimit) setDialog('renew')
+    else if (room.openVote && (room.needsMyBallot || open === 'vote')) setDialog('vote')
   }
   // 투표가 끝나 사라지면 닫힌 상태로 돌려 둔다(다음 투표가 저절로 열리지 않게)
   if (dialog === 'vote' && room && !room.openVote) setDialog(null)
@@ -79,6 +85,8 @@ export default function RoomPage() {
   }
   if (error) return <ErrorPage onRetry={() => void refetch()} />
   if (!room) return null
+  // 시작 전과 시작 후 72시간 안은 다시 설정(CHL-103), 그 뒤는 내 한도 변경(CHL-109)
+  const openLimit = () => setDialog(room.round.phase === 'NOT_STARTED' || room.round.freeChange ? 'edit' : 'limit')
 
   const { phase } = room.round
   const popup = room.judgedPopup
@@ -87,13 +95,13 @@ export default function RoomPage() {
     <>
       {/* 판정 대기면 잠금 팝업 뒤 화면을 Tab 키로도 누를 수 없게 막는다 */}
       <div inert={awaiting}>
-        <RoomHeader room={room} onChangeLimit={() => setDialog('limit')} />
+        <RoomHeader room={room} onChangeLimit={openLimit} />
         {phase === 'NOT_STARTED' ? (
-          <RecruitingView room={room} />
+          <RecruitingView room={room} onEditLimit={openLimit} />
         ) : (
           <>
             <ProgressTop room={room} onOpenVoteBox={() => setDialog(room.openVote ? 'vote' : 'pick')} />
-            <RoomTabs room={room} onChangeLimit={() => setDialog('limit')} />
+            <RoomTabs room={room} onChangeLimit={openLimit} />
             {room.demoAvailable && <DemoBox roundId={room.round.roundId} />}
           </>
         )}
@@ -104,6 +112,14 @@ export default function RoomPage() {
       )}
       {!awaiting && dialog === 'pick' && (
         <ProposePickModal room={room} onPick={setDialog} onClose={() => setDialog(null)} />
+      )}
+      {!awaiting && (dialog === 'edit' || dialog === 'renew') && (
+        <LimitEditModal
+          room={room}
+          renew={dialog === 'renew'}
+          onLocked={() => setDialog(room.limitMethod === 'FIXED' ? null : 'limit')}
+          onClose={() => setDialog(null)}
+        />
       )}
       {!awaiting && dialog === 'limit' && <LimitChangeModal room={room} onClose={() => setDialog(null)} />}
       {!awaiting && dialog === 'rule' && <RuleProposeModal room={room} onClose={() => setDialog(null)} />}

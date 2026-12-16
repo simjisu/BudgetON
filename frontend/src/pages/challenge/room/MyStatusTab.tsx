@@ -21,12 +21,11 @@ export default function MyStatusTab({ room, onChangeLimit }: { room: RoomDetail;
       <div className={`${box} flex-[3_1_520px]`}>
         <div className="mb-3 flex flex-wrap items-center gap-2.5">
           <b className="text-[16px]">내 카테고리별 소비 현황</b>
-          {/* 72시간 안의 '다시 설정'(CHL-103)은 그 화면을 만들 때 연결 */}
           {limitText && (
             <button
               type="button"
               className="ml-auto border-0 bg-transparent p-0 text-[12px] font-medium text-accent"
-              onClick={room.round.freeChange ? undefined : onChangeLimit}
+              onClick={onChangeLimit}
             >
               {limitText}
             </button>
