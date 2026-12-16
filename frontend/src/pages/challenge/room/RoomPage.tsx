@@ -52,19 +52,23 @@ export default function RoomPage() {
 
   const { phase } = room.round
   const popup = room.judgedPopup
+  const awaiting = phase === 'AWAITING_JUDGEMENT'
   return (
     <>
-      <RoomHeader room={room} />
-      {phase === 'NOT_STARTED' ? (
-        <RecruitingView room={room} />
-      ) : (
-        <>
-          <ProgressTop room={room} />
-          <RoomTabs room={room} />
-          {room.demoAvailable && <DemoBox />}
-        </>
-      )}
-      {phase === 'AWAITING_JUDGEMENT' && <JudgeLockOverlay room={room} />}
+      {/* 판정 대기면 잠금 팝업 뒤 화면을 Tab 키로도 누를 수 없게 막는다 */}
+      <div inert={awaiting}>
+        <RoomHeader room={room} />
+        {phase === 'NOT_STARTED' ? (
+          <RecruitingView room={room} />
+        ) : (
+          <>
+            <ProgressTop room={room} />
+            <RoomTabs room={room} />
+            {room.demoAvailable && <DemoBox roundId={room.round.roundId} />}
+          </>
+        )}
+      </div>
+      {awaiting && <JudgeLockOverlay room={room} />}
       {popup && popup.recordId !== closedRecordId && (
         <JudgedPopup roomName={room.name} popup={popup} onClosed={() => setClosedRecordId(popup.recordId)} />
       )}
