@@ -3,6 +3,7 @@ package com.budgeton.round.service;
 import com.budgeton.ai.entity.AiReport;
 import com.budgeton.ai.entity.ReportStatus;
 import com.budgeton.ai.repository.AiReportRepository;
+import com.budgeton.common.enums.RoundPhase;
 import com.budgeton.common.exception.BusinessException;
 import com.budgeton.common.exception.ErrorCode;
 import com.budgeton.common.exception.NotFoundReason;
@@ -64,7 +65,7 @@ public class ResultQueryService {
 	}
 
 	/**
-	 * REC-01 챌린지 기록. 지금 참여 중인 방의 최근 회차(모집 중 = 시작 전~15일째는 RECRUITING, 16일째부터와 판정 대기는 IN_PROGRESS)
+	 * REC-01 챌린지 기록. 지금 참여 중인 방의 최근 회차(시작 전 RECRUITING, 1일째부터와 판정 대기는 IN_PROGRESS)
 	 * + 내 결과 전부를 회차 시작일 역순으로. 시작일이 같으면 참여 중인 회차가 먼저다.
 	 */
 	@Transactional(readOnly = true)
@@ -84,9 +85,9 @@ public class ResultQueryService {
 				.toList();
 	}
 
-	/** 기능명세서 '모집 중 기간: 방을 만든 날부터 챌린지 시작 후 15일째까지'. 판정 대기는 IN_PROGRESS(04_코드값) */
+	/** 레퍼런스 기록 탭대로 시작 전만 모집 중, 시작한 뒤(판정 대기 포함)는 진행 중. 상태 태그는 하나만(지수님 12/16) */
 	private RecordStatus ongoingStatus(Round round, LocalDate today) {
-		return roundCalendar.isRecruiting(round, today) && !roundCalendar.awaitingJudgement(round, today)
+		return roundCalendar.phase(round, today) == RoundPhase.NOT_STARTED
 				? RecordStatus.RECRUITING : RecordStatus.IN_PROGRESS;
 	}
 
