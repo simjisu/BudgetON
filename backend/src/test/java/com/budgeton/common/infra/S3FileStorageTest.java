@@ -7,6 +7,9 @@ import static org.mockito.Mockito.verify;
 import com.budgeton.common.config.AwsProperties;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
+import org.mockito.ArgumentCaptor;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -48,6 +51,22 @@ class S3FileStorageTest {
 	void 유효_시간은_받은_값을_쓴다() {
 		assertThat(storage.presignedGetUrl("profiles/1/abc.jpg", Duration.ofMinutes(5)))
 				.contains("X-Amz-Expires=300");
+	}
+
+	@Test
+	void 올리기는_버킷과_키와_Content_Type으로_PutObject를_부르고_Cache_Control은_정하지_않는다() throws Exception {
+		byte[] content = {1, 2, 3};
+
+		storage.put("profiles/1/abc.jpg", content, "image/jpeg");
+
+		ArgumentCaptor<PutObjectRequest> request = ArgumentCaptor.forClass(PutObjectRequest.class);
+		ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
+		verify(s3).putObject(request.capture(), body.capture());
+		assertThat(request.getValue().bucket()).isEqualTo("test-bucket");
+		assertThat(request.getValue().key()).isEqualTo("profiles/1/abc.jpg");
+		assertThat(request.getValue().contentType()).isEqualTo("image/jpeg");
+		assertThat(request.getValue().cacheControl()).isNull();
+		assertThat(body.getValue().contentStreamProvider().newStream().readAllBytes()).isEqualTo(content);
 	}
 
 	@Test
