@@ -23,6 +23,8 @@ const USE_MOCK = false
 export const expenseKeys = {
   all: ['expenses'] as const,
   list: (params: ExpenseListParams) => ['expenses', 'list', params] as const,
+  /** 기록 화면(HIS-001). 여러 쪽을 이어 담는 모양이라 list와 키를 나눈다 */
+  history: (params: ExpenseListParams) => ['expenses', 'history', params] as const,
   monthlySummary: (month: string) => ['expenses', 'monthly-summary', month] as const,
   calendar: (month: string) => ['expenses', 'calendar', month] as const,
 }
