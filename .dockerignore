@@ -9,6 +9,7 @@
 frontend/node_modules
 frontend/dist
 !deploy/nginx/default.conf
+!deploy/nginx/locations.conf
 !docs/spec/개인정보처리방침.md
 !docs/spec/이용약관.md
 **/.env

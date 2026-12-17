@@ -2,6 +2,9 @@ package com.budgeton.room.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.budgeton.ai.entity.AiReport;
+import com.budgeton.ai.entity.ReportStatus;
+import com.budgeton.ai.repository.AiReportRepository;
 import com.budgeton.expense.service.HomeQueryService;
 import com.budgeton.room.dto.MyRoomsResponseDto;
 import com.budgeton.room.entity.LeaveType;
@@ -63,6 +66,9 @@ class RoomMyRoomsQueryTest {
 
 	@Autowired
 	UserRepository userRepository;
+
+	@Autowired
+	AiReportRepository aiReportRepository;
 
 	@Autowired
 	EntityManager entityManager;
@@ -166,6 +172,16 @@ class RoomMyRoomsQueryTest {
 				Map.of()));
 
 		assertThat(myRooms().finished()).singleElement().extracting(ChallengeRecordDto::left).isEqualTo(false);
+	}
+
+	@Test
+	void 지난_챌린지에_리포트_상태를_붙이고_리포트가_없으면_null이다() {
+		RoundResult withReport = finished("리포트 방", today.minusDays(40), ResultType.SUCCESS, 10_000);
+		aiReportRepository.save(AiReport.making(withReport, me));
+		finished("리포트 없는 방", today.minusDays(80), ResultType.ABANDONED, 10_000);
+
+		assertThat(myRooms().finished()).extracting(ChallengeRecordDto::reportStatus)
+				.containsExactly(ReportStatus.MAKING, null);
 	}
 
 	@Test

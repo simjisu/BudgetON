@@ -2,8 +2,12 @@ import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import AppLayout from '../layouts/AppLayout'
 import LoginPage from '../pages/auth/LoginPage'
+import SignupPage from '../pages/auth/SignupPage'
+import SignupVerifyPage from '../pages/auth/SignupVerifyPage'
+import ChallengeHomePage from '../pages/challenge/home/ChallengeHomePage'
 import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
 import RoomPage from '../pages/challenge/room/RoomPage'
+import RecordsPage from '../pages/history/RecordsPage'
 import HomePage from '../pages/home/HomePage'
 import NotificationsPage from '../pages/notification/NotificationsPage'
 import ProfileEditPage from '../pages/settings/ProfileEditPage'
@@ -25,8 +29,8 @@ const routes: RouteObject[] = [
     children: [
       // 계정 (심지수) — 사이드 메뉴가 없는 화면
       { path: '/login', element: <LoginPage /> },
-      todo('/signup', 'SYS-002', '회원가입'),
-      todo('/signup/verify', 'SYS-003', '이메일 인증'),
+      { path: '/signup', element: <SignupPage /> },
+      { path: '/signup/verify', element: <SignupVerifyPage /> },
       todo('/find-id', 'SYS-004·005', '아이디 찾기'),
       todo('/find-password', 'SYS-006', '비밀번호 찾기'),
       todo('/reset-password', 'SYS-007', '비밀번호 재설정'),
@@ -35,13 +39,13 @@ const routes: RouteObject[] = [
         children: [
           // 장환희
           { path: '/', element: <HomePage /> },
-          todo('/records', 'HIS-001~003', '기록'), // 탭은 ?tab=ledger|challenge|report
+          { path: '/records', element: <RecordsPage /> }, // 탭은 ?tab=ledger|challenge|report
           todo('/ai', 'AIA-001', 'AI 도우미'),
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/settings', element: <SettingsPage /> },
           { path: '/settings/profile', element: <ProfileEditPage /> },
           // 한지원
-          todo('/challenges', 'CHL-001', '챌린지'),
+          { path: '/challenges', element: <ChallengeHomePage /> },
           { path: '/public-rooms', element: <PublicRoomsPage /> },
           { path: '/rooms/:roomId', element: <RoomPage /> },
           todo('/results/:recordId', 'CHL-007', '챌린지 결과'),

@@ -56,6 +56,13 @@ public class UserController {
 		return ApiResultDto.ok(userService.getMe(user.userId()));
 	}
 
+	/** USR-08 첫 방문 안내 완료 → 204(이미 완료여도 204) */
+	@PostMapping("/me/guide-done")
+	public ResponseEntity<Void> completeGuide(@LoginUser CurrentUser user) {
+		userService.completeGuide(user.userId());
+		return ResponseEntity.noContent().build();
+	}
+
 	/**
 	 * USR-04 프로필 사진 변경(multipart: file) → 200. 파일이 없거나 비었거나 multipart가 아니면 INVALID_IMAGE.
 	 * 크기(10MB) 초과는 요청이 여기 오기 전에 INVALID_IMAGE(400)로 막힌다(multipart 한도·Nginx).

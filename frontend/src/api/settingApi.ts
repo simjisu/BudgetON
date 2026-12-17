@@ -15,6 +15,13 @@ export type NotificationSettingRequest = { notifyAll: boolean; notifyAiAlert: bo
 /** USR-03 PATCH /api/users/me/profile */
 export const updateProfile = (body: ProfileUpdateRequest) => api.patch<MeResponse>('/users/me/profile', body)
 
+/** USR-04 PUT /api/users/me/profile-image (multipart: file). 큰 사진은 오래 걸릴 수 있어 60초까지 기다린다 */
+export function uploadProfileImage(file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  return api.put<MeResponse>('/users/me/profile-image', body, { timeout: 60_000 })
+}
+
 /** USR-05 DELETE /api/users/me/profile-image. 사진이 없어도 200 */
 export const resetProfileImage = () => api.delete<MeResponse>('/users/me/profile-image')
 
@@ -35,6 +42,7 @@ function useMeMutation<V>(mutationFn: (variables: V) => Promise<MeResponse>) {
 }
 
 export const useUpdateProfile = () => useMeMutation(updateProfile)
+export const useUploadProfileImage = () => useMeMutation(uploadProfileImage)
 export const useResetProfileImage = () => useMeMutation<void>(resetProfileImage)
 export const useChangeNotifySettings = () => useMeMutation(changeNotifySettings)
 export const useChangeAiConsent = () => useMeMutation(changeAiConsent)
