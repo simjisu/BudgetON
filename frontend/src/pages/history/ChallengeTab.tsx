@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { getChallengeRecords, recordKeys } from '../../api/recordApi'
 import type { RecordResultFilter } from '../../api/recordApi'
-import type { ChallengeRecord, RecordStatus } from '../../types/record'
-import { BTN_SM, CARD, CHIP, CHIP_ON, GHOST, H2, SKELETON, TAG, TAG_ACCENT, TAG_BAD, TAG_OK } from '../home/styles'
+import type { ChallengeRecord } from '../../types/record'
+import { BTN_SM, CARD, CHIP, CHIP_ON, GHOST, H2, SKELETON, TAG } from '../home/styles'
 import ErrorPage from '../status/ErrorPage'
+import { STATUS_VIEW } from './recordStatus'
 
 const FILTERS: { value: RecordResultFilter; label: string }[] = [
   { value: 'ALL', label: '전체' },
@@ -15,15 +16,6 @@ const FILTERS: { value: RecordResultFilter; label: string }[] = [
   { value: 'ABANDONED', label: '중도 포기' },
   { value: 'DISSOLVED', label: '방 소멸' },
 ]
-
-const STATUS_VIEW: Record<RecordStatus, { label: string; tag: string }> = {
-  RECRUITING: { label: '모집 중', tag: TAG },
-  IN_PROGRESS: { label: '진행 중', tag: TAG_ACCENT },
-  SUCCESS: { label: '성공', tag: TAG_OK },
-  FAIL: { label: '실패', tag: TAG_BAD },
-  ABANDONED: { label: '중도 포기', tag: TAG },
-  DISSOLVED: { label: '방 소멸', tag: TAG },
-}
 
 const dot = (date: string) => date.replace(/-/g, '.')
 
