@@ -5,7 +5,7 @@
 -- ※ 날짜는 이 스크립트를 실행한 날(한국 시간)을 기준으로 계산한다. 시연 방은 실행한 날 29일째가 되고,
 --    하루 뒤에는 30일째, 이틀 뒤부터는 판정 대기가 된다. 시연·촬영 직전에 다시 넣는다.
 --    로컬: docker compose down -v && docker compose up -d (schema.sql → seed 순서로 자동 실행)
---    배포 DB: 이 파일을 psql로 실행. 다시 실행하면 지난번에 넣은 시연 방·가짜 참여자를 지우고 새로 넣는다.
+--    배포 DB: 이 파일을 psql로 실행. 다시 실행하면 지난번에 넣은 시연 방·가짜 참여자·시연 계정 알림을 지우고 새로 넣는다.
 -- ※ 시연 계정 본인의 가계부 지출은 expenses.sql(장환희)에서 넣는다. 여기서는 가짜 참여자의 지출만 넣는다.
 -- ============================================================================
 
@@ -16,6 +16,10 @@ DELETE FROM rooms WHERE id IN (
     SELECT m.room_id FROM room_members m JOIN users u ON u.id = m.user_id
     WHERE u.cognito_sub LIKE 'demo-seed-%');
 DELETE FROM users WHERE cognito_sub LIKE 'demo-seed-%';
+-- 시연 계정의 알림도 지운다(다시 촬영할 때 지난번 알림이 겹쳐 보이지 않게). 다른 회원의 알림은 건드리지 않는다.
+-- 가짜 참여자의 알림은 위에서 회원을 지울 때 함께 지워지고, 경고 발송 기록(alert_logs)은 방을 지울 때 함께 지워진다.
+DELETE FROM notifications WHERE user_id IN (
+    SELECT id FROM users WHERE cognito_sub = '0498a418-10f1-704f-d152-020ee9cbcd8b');
 
 -- 시연 계정. 이미 로그인해서 행이 있으면 그대로 쓴다. 이름·닉네임·전화번호는 Cognito 시연 계정과 같다.
 -- AI 분석 동의는 기본값(FALSE) 그대로 두고, 시연할 때 화면에서 직접 동의한다.
