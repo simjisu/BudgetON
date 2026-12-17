@@ -1,7 +1,10 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { clearSession } from '../../api/authApi'
 import { ApiError } from '../../api/client'
-import { withdraw, WITHDRAW_READY } from '../../api/withdrawalApi'
+import { ME_QUERY_KEY } from '../../api/userApi'
+import { withdraw } from '../../api/withdrawalApi'
+import { useLogout } from '../../components/common/useLogout'
 import { BTN, DANGER, ERR, GHOST, PRIMARY } from '../home/styles'
 import SettingsModal from './SettingsModal'
 import { isExpired, RETRY } from './settingsShared'
@@ -14,14 +17,21 @@ type Props = {
 
 /** SET-107 회원 탈퇴 확인 */
 export default function WithdrawModal({ onClose, onBlocked }: Props) {
+  const logout = useLogout()
+  const queryClient = useQueryClient()
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const mutation = useMutation({
     mutationFn: withdraw,
-    onSuccess: () => {
-      // TODO(USR-10) 1/3: 팝업을 닫기 전에 useLogout(components/common/useLogout.ts)으로 로그아웃하고 로그인 전 화면(SYS-009)으로 옮긴다.
-      onClose()
+    // 로그아웃하고 로그인 전 화면(SYS-009)으로 옮긴다. 끝날 때까지 버튼은 '탈퇴하는 중…'
+    // 로그인 정보와 내 정보를 먼저 지운다: 남아 있으면 옮긴 화면이 지워진 계정으로 API를 불러(403) 오류 화면이 된다.
+    onSuccess: async () => {
+      await clearSession()
+      queryClient.setQueryData(ME_QUERY_KEY, null)
+      await logout()
     },
     onError: (e) => {
+      setBusy(false)
       if (e instanceof ApiError && e.code === 'WITHDRAW_BLOCKED_JUDGING') {
         onBlocked()
         return
@@ -29,7 +39,6 @@ export default function WithdrawModal({ onClose, onBlocked }: Props) {
       if (!isExpired(e)) setError(RETRY)
     },
   })
-  const busy = mutation.isPending
 
   return (
     <SettingsModal title="정말 탈퇴할까요?" onClose={onClose} busy={busy} closable={false}>
@@ -37,10 +46,6 @@ export default function WithdrawModal({ onClose, onBlocked }: Props) {
         탈퇴하면 가계부 기록과 챌린지 기록이 모두 지워지고 되돌릴 수 없어요. 함께한 챌린지 결과는 다른 참여자의 기록에
         (탈퇴한 사용자)로 남아요.
       </div>
-      {/* TODO(USR-10) 2/3: 이 안내 문구를 지운다 */}
-      {!WITHDRAW_READY && (
-        <div className="text-[13px] font-medium">탈퇴 기능을 준비하고 있어요. 아직은 탈퇴할 수 없어요.</div>
-      )}
       <div className={ERR} role="alert">
         {error}
       </div>
@@ -48,13 +53,12 @@ export default function WithdrawModal({ onClose, onBlocked }: Props) {
         <button type="button" className={`${BTN} ${GHOST}`} disabled={busy} onClick={onClose}>
           취소
         </button>
-        {/* TODO(USR-10) 3/3: 아래 두 곳의 WITHDRAW_READY를 지워 버튼을 푼다 */}
         <button
           type="button"
           className={`${BTN} ${DANGER} ml-auto`}
-          disabled={busy || !WITHDRAW_READY}
+          disabled={busy}
           onClick={() => {
-            if (!WITHDRAW_READY) return
+            setBusy(true)
             setError('')
             mutation.mutate()
           }}
