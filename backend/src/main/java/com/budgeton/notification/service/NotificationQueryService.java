@@ -37,7 +37,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** NTF-01~04 알림 목록·안 읽은 수·읽음. 알림 저장(EV-03)은 NotificationService가 맡는다. */
+/** NTF-01~04 알림 목록·안 읽은 수·읽음, BT-04 알림 정리. 알림 저장(EV-03)은 NotificationService가 맡는다. */
 @Service
 @Transactional(readOnly = true)
 public class NotificationQueryService {
@@ -98,6 +98,12 @@ public class NotificationQueryService {
 	@Transactional
 	public void markAllRead(Long userId) {
 		notificationRepository.markAllRead(userId);
+	}
+
+	/** BT-04 만든 지 30일이 지난 모든 회원의 알림을 읽음 여부와 상관없이 지운다(정확히 30일은 남긴다). 지운 개수를 돌려준다 */
+	@Transactional
+	public int purge(OffsetDateTime now) {
+		return notificationRepository.deleteByCreatedAtBefore(now.minusDays(30));
 	}
 
 	/** 한 페이지의 이동 대상 계산에 필요한 방·회차·투표·리포트를 한 번에 읽는다(알림마다 따로 읽지 않게). */
