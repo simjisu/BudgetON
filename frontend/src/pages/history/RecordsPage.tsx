@@ -21,6 +21,12 @@ const TABS = [
   { key: 'report', label: 'AI 리포트' },
 ] as const
 
+/** 들어온 곳으로 돌아가는 버튼 */
+const BACK = {
+  home: { label: '← 홈', to: '/' },
+  challenge: { label: '← 챌린지', to: '/challenges' },
+} as const
+
 /** HIS-001~003 이전 기록 조회 (/records?tab=ledger|challenge|report, 로그인 필요) */
 export default function RecordsPage() {
   const navigate = useNavigate()
@@ -41,7 +47,8 @@ export default function RecordsPage() {
   if (me.isError) return <ErrorPage onRetry={() => void me.refetch()} />
 
   const tab = TABS.find((t) => t.key === searchParams.get('tab')) ?? TABS[0]
-  const fromHome = (location.state as RecordsState | null)?.from === 'home'
+  const cameFrom = (location.state as RecordsState | null)?.from
+  const back = cameFrom && BACK[cameFrom]
   const today = todayYmd()
   const { from, to } = periodRange(condition.period, today)
   const lead = {
@@ -52,10 +59,10 @@ export default function RecordsPage() {
 
   return (
     <>
-      {fromHome && (
+      {back && (
         <div className="flex items-center">
-          <button type="button" className={CHIP} onClick={() => navigate('/')}>
-            ← 홈
+          <button type="button" className={CHIP} onClick={() => navigate(back.to)}>
+            {back.label}
           </button>
         </div>
       )}
@@ -94,8 +101,9 @@ export default function RecordsPage() {
         <ReportTab userId={me.data.userId} />
       )}
 
-      {conditionOpen && (
+      {conditionOpen && me.data && (
         <LedgerConditionModal
+          userId={me.data.userId}
           condition={condition}
           today={today}
           onApply={(next) => {
