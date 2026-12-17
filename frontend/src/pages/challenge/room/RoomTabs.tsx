@@ -102,7 +102,7 @@ function AllRatesTab({ members }: { members: MemberRate[] }) {
             </div>
             <Status member={m} className="w-[62px]" />
             <div className="flex min-w-40 flex-1 items-center gap-2.5">
-              <Bar rate={m.burnRate ?? 0} height={12} />
+              <Bar rate={m.burnRate ?? 0} height={12} track="var(--c6)" />
               <b className="w-12 text-right tabular-nums" style={{ color }}>
                 {pctText(m.burnRate ?? 0)}
               </b>
@@ -133,7 +133,7 @@ function PeopleTab({ members }: { members: MemberRate[] }) {
                 <Status member={m} className="ml-auto text-[12px]" />
               </div>
               <div className="flex items-center gap-3">
-                <Donut values={shares.map((s) => s.ratio)} colors={shares.map((s) => BUCKET[s.bucket].color)} size={112} stroke={16} />
+                <Donut values={shares.map((s) => s.ratio)} colors={shares.map((s) => BUCKET[s.bucket].color)} size={112} stroke={16} track="var(--c6)" />
                 <div className="min-w-0 flex-1">
                   {shares.map((s) => (
                     <div key={s.bucket} className="flex items-center gap-1.5 text-[12px]">

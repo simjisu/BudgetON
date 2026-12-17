@@ -88,8 +88,8 @@ export function BallotBoxIcon({ active }: { active: boolean }) {
   )
 }
 
-/** 여러 조각 원그래프. 값이 모두 0이면 빈 고리만 */
-export function Donut({ values, colors, size, stroke, children }: { values: number[]; colors: string[]; size: number; stroke: number; children?: ReactNode }) {
+/** 여러 조각 원그래프. 값이 모두 0이면 빈 고리만. track은 빈 고리 색 */
+export function Donut({ values, colors, size, stroke, track = 'var(--sunk)', children }: { values: number[]; colors: string[]; size: number; stroke: number; track?: string; children?: ReactNode }) {
   const r = (size - stroke) / 2
   const length = 2 * Math.PI * r
   const total = values.reduce((a, b) => a + b, 0)
@@ -97,7 +97,7 @@ export function Donut({ values, colors, size, stroke, children }: { values: numb
   return (
     <div className="relative flex-none" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sunk)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         {total > 0 &&
           values.map((value, i) => {
             const piece = (value / total) * length
@@ -123,10 +123,10 @@ export function Donut({ values, colors, size, stroke, children }: { values: numb
   )
 }
 
-/** 가로 막대(.bar). 100%를 넘으면 끝까지 */
-export function Bar({ rate, height, color = 'var(--accent)' }: { rate: number; height: number; color?: string }) {
+/** 가로 막대(.bar). 100%를 넘으면 끝까지. track은 빈 부분 색 */
+export function Bar({ rate, height, color = 'var(--accent)', track = 'var(--sunk)' }: { rate: number; height: number; color?: string; track?: string }) {
   return (
-    <div className="relative min-w-10 flex-1 overflow-hidden rounded-lg bg-sunk" style={{ height }}>
+    <div className="relative min-w-10 flex-1 overflow-hidden rounded-lg" style={{ height, background: track }}>
       <i className="block h-full rounded-lg" style={{ width: `${Math.min(Math.max(rate, 0), 100)}%`, background: color }} />
     </div>
   )

@@ -108,17 +108,22 @@ function Stat({ label, value, accent = false }: { label: string; value: string; 
 
 /** 기간 진행 막대. 위 핀은 오늘(기간 진행률), 아래 핀은 내 소진율 */
 function ProgressTrack({ progress, myRate }: { progress: number; myRate: number }) {
-  const pin = 'absolute -translate-x-1/2 rounded-lg px-[7px] py-0.5 text-[11px] whitespace-nowrap text-surface'
+  const pin = 'absolute rounded-lg px-[7px] py-0.5 text-[11px] whitespace-nowrap text-surface'
+  // 표시를 위치만큼 자기 너비의 같은 비율로 당긴다: 0%면 왼쪽 끝, 50%면 가운데, 100%면 오른쪽 끝을 맞춰 막대 밖으로 나가지 않는다
+  const at = (rate: number) => {
+    const pct = Math.min(Math.max(rate, 0), 100)
+    return { left: `${pct}%`, transform: `translateX(-${pct}%)` }
+  }
   return (
     <div
       className="relative mt-[34px] mb-[26px] h-3.5 rounded-[7px] border border-line bg-surface"
       aria-label={`기간 진행 ${Math.round(progress)}%, 내 소진율 ${pctText(myRate)}`}
     >
       <i className="absolute inset-y-0 left-0 rounded-[7px] bg-chart-3" style={{ width: `${progress}%` }} />
-      <span className={`${pin} -top-[30px] z-[1] bg-ink`} style={{ left: `${progress}%` }}>
+      <span className={`${pin} -top-[30px] z-[1] bg-ink`} style={at(progress)}>
         오늘 {Math.round(progress)}%
       </span>
-      <span className={`${pin} -bottom-[30px] bg-accent`} style={{ left: `${Math.min(Math.max(myRate, 0), 100)}%` }}>
+      <span className={`${pin} -bottom-[30px] bg-accent`} style={at(myRate)}>
         내 소진 {pctText(myRate)}
       </span>
       <span className="absolute -top-6 -right-0.5 text-[11px] text-muted">30일 ▸</span>
