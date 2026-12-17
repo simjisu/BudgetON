@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { LoginState } from '../auth/loginState'
+import { useGoLogin } from '../settings/settingsShared'
 import ExpenseCalendarCard from './ExpenseCalendarCard'
 import { addDays, addMonths, todayYmd } from './format'
 import MonthlySummaryCard from './MonthlySummaryCard'
@@ -17,6 +18,7 @@ export default function GuestHome() {
   const [calendarMonth, setCalendarMonth] = useState(thisMonth)
   const [selectedDate, setSelectedDate] = useState(today)
   const goLogin = () => navigate('/login', { state: LOGIN_STATE })
+  const goLoginWithToast = useGoLogin()
 
   return (
     <>
@@ -66,7 +68,7 @@ export default function GuestHome() {
             setCalendarMonth(date.slice(0, 7))
           }}
           onMoveMonth={(months) => setCalendarMonth(addMonths(calendarMonth, months))}
-          onWrite={goLogin}
+          onWrite={() => goLoginWithToast('/')}
           onEdit={() => {}}
           onDelete={() => {}}
         />
