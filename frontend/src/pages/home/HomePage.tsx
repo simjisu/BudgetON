@@ -9,6 +9,7 @@ import ExpenseCalendarCard from './ExpenseCalendarCard'
 import ExpenseDeleteModal from './ExpenseDeleteModal'
 import ExpenseFormModal from './ExpenseFormModal'
 import { addMonths, DOW, parseYmd, todayYmd } from './format'
+import GuestHome from './GuestHome'
 import MonthlySummaryCard from './MonthlySummaryCard'
 import RoomCards from './RoomCards'
 import { SKELETON } from './styles'
@@ -16,7 +17,7 @@ import { SKELETON } from './styles'
 /** 열려 있는 가계부 팝업: HOM-101 작성 · HOM-102 수정 · HOM-103 삭제 확인 */
 type ExpensePopup = { kind: 'write' } | { kind: 'edit'; expense: Expense } | { kind: 'delete'; expense: Expense } | null
 
-/** HOM-001 홈 · HOM-002 빈 홈 (참여 중인 방이 없으면 방 카드 자리만 빈 홈 안내로 바뀐다) */
+/** HOM-001 홈 · HOM-002 빈 홈 (참여 중인 방이 없으면 방 카드 자리만 빈 홈 안내로 바뀐다) · 로그인 전이면 SYS-009 */
 export default function HomePage() {
   const today = todayYmd()
   const thisMonth = today.slice(0, 7)
@@ -27,24 +28,32 @@ export default function HomePage() {
 
   // 인사말은 닉네임이 아니라 이름(name)
   const me = useMe()
+  // 로그인이 확인되기 전에 아래 API를 부르면 401이 와서 로그인 만료로 처리된다
+  const enabled = !!me.data
   // 달·날짜를 바꿔 다시 불러오는 동안에는 원래 내용을 그대로 둔다(keepPreviousData)
-  const home = useQuery({ queryKey: homeQueryKey, queryFn: getHome })
+  const home = useQuery({ queryKey: homeQueryKey, queryFn: getHome, enabled })
   const summary = useQuery({
     queryKey: expenseKeys.monthlySummary(summaryMonth),
     queryFn: () => getMonthlySummary(summaryMonth),
     placeholderData: keepPreviousData,
+    enabled,
   })
   const calendar = useQuery({
     queryKey: expenseKeys.calendar(calendarMonth),
     queryFn: () => getExpenseCalendar(calendarMonth),
     placeholderData: keepPreviousData,
+    enabled,
   })
   const dayParams = { from: selectedDate, to: selectedDate, size: 100 }
   const dayPage = useQuery({
     queryKey: expenseKeys.list(dayParams),
     queryFn: () => getExpenses(dayParams),
     placeholderData: keepPreviousData,
+    enabled,
   })
+
+  // 쓰다가 만료되면 이미 보낸 요청의 401이 와서 로그인 화면으로 간다. 그 사이에 로그인 전 홈이 잠깐 비치지 않게 기다린다
+  if (me.data === null && !me.isError && !home.isFetching) return <GuestHome />
 
   const failed = [me, home, summary, calendar, dayPage].filter((q) => q.isError)
   if (failed.length > 0) {

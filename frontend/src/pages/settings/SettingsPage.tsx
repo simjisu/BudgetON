@@ -6,8 +6,9 @@ import { useChangeAiConsent, useChangeNotifySettings } from '../../api/settingAp
 import { useMe } from '../../api/userApi'
 import { checkWithdrawal } from '../../api/withdrawalApi'
 import { useToast } from '../../components/toast/toastContext'
+import type { LoginState } from '../auth/loginState'
 import ErrorPage from '../status/ErrorPage'
-import { SKELETON } from '../home/styles'
+import { BTN, GHOST, PRIMARY, SKELETON } from '../home/styles'
 import AppInfoModal from './AppInfoModal'
 import HelpCenterModal from './HelpCenterModal'
 import PrivacyPolicyModal from './PrivacyPolicyModal'
@@ -18,6 +19,9 @@ import TermsModal from './TermsModal'
 import WithdrawModal, { WithdrawBlockedModal } from './WithdrawModal'
 
 type Popup = 'info' | 'policy' | 'terms' | 'help' | 'version' | 'withdraw' | 'withdrawBlocked' | null
+
+/** 로그인하면 설정으로 돌아온다 */
+const LOGIN_STATE: LoginState = { from: '/settings' }
 
 /** 저장하는 동안 화면에 먼저 보여 줄 스위치 값. 저장이 끝나면(성공·실패 모두) 지워서 내 정보 값을 보인다 */
 type Pending = { notifyAll?: boolean; notifyAiAlert?: boolean; aiConsent?: boolean }
@@ -156,6 +160,16 @@ export default function SettingsPage() {
         <Avatar url={guest ? null : user.profileImageUrl} size={116} iconSize={54} />
         <b className="text-[18px]">{guest ? '로그인이 필요해요' : user.displayName}</b>
         <div className="text-[12px] text-muted">{guest ? '로그인하면 프로필과 설정을 바꿀 수 있어요' : user.email}</div>
+        {guest && (
+          <div className="flex gap-2">
+            <button type="button" onClick={() => navigate('/login', { state: LOGIN_STATE })} className={`${BTN} ${PRIMARY}`}>
+              로그인
+            </button>
+            <button type="button" onClick={() => navigate('/signup')} className={`${BTN} ${GHOST}`}>
+              회원가입
+            </button>
+          </div>
+        )}
       </div>
       <div className="flex w-full max-w-[680px] flex-col gap-4 self-center">
         <Section title="계정" dim={guest}>
