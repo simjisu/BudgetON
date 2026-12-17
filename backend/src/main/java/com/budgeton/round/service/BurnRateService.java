@@ -147,7 +147,7 @@ public class BurnRateService {
 	 * 나머지가 같으면 ShareBucket 순서가 앞선 쪽이 먼저다. 지출이 있지만 비율이 0이 되는 묶음도 0으로 담는다.
 	 * 지출이 없으면 빈 목록이다.
 	 */
-	static List<CategoryShareDto> shares(Map<Category, Long> byCategory) {
+	public static List<CategoryShareDto> shares(Map<Category, Long> byCategory) {
 		Map<ShareBucket, Long> byBucket = new EnumMap<>(ShareBucket.class);
 		byCategory.forEach((category, amount) -> {
 			if (amount > 0) {
