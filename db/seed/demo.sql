@@ -3,7 +3,7 @@
 -- 기능명세서 5장 관리자: 시연용 계정 1개, 시연 방의 현재 회차는 28~30일째.
 --
 -- ※ 날짜는 이 스크립트를 실행한 날(한국 시간)을 기준으로 계산한다. 시연 방은 실행한 날 29일째가 되고,
---    이틀 뒤에는 30일째, 사흘 뒤부터는 판정 대기가 된다. 시연·촬영 직전에 다시 넣는다.
+--    하루 뒤에는 30일째, 이틀 뒤부터는 판정 대기가 된다. 시연·촬영 직전에 다시 넣는다.
 --    로컬: docker compose down -v && docker compose up -d (schema.sql → seed 순서로 자동 실행)
 --    배포 DB: 이 파일을 psql로 실행. 다시 실행하면 지난번에 넣은 시연 방·가짜 참여자를 지우고 새로 넣는다.
 -- ※ 시연 계정 본인의 가계부 지출은 expenses.sql(장환희)에서 넣는다. 여기서는 가짜 참여자의 지출만 넣는다.
@@ -17,9 +17,10 @@ DELETE FROM rooms WHERE id IN (
     WHERE u.cognito_sub LIKE 'demo-seed-%');
 DELETE FROM users WHERE cognito_sub LIKE 'demo-seed-%';
 
--- 시연 계정. 이미 로그인해서 행이 있으면 그대로 쓴다. 이름·전화번호는 임시 값(팀원 번호와 겹치지 않게).
-INSERT INTO users (cognito_sub, email, name, phone, guide_done)
-VALUES ('0498a418-10f1-704f-d152-020ee9cbcd8b', '1budgeton@gmail.com', '시연', '01099990000', TRUE)
+-- 시연 계정. 이미 로그인해서 행이 있으면 그대로 쓴다. 이름·닉네임·전화번호는 Cognito 시연 계정과 같다.
+-- AI 분석 동의는 기본값(FALSE) 그대로 두고, 시연할 때 화면에서 직접 동의한다.
+INSERT INTO users (cognito_sub, email, name, nickname, phone, guide_done)
+VALUES ('0498a418-10f1-704f-d152-020ee9cbcd8b', '1budgeton@gmail.com', '시연', '시연방장', '01000000001', TRUE)
 ON CONFLICT (cognito_sub) DO NOTHING;
 
 -- 가짜 참여자 3명(로그인하지 않는다)
