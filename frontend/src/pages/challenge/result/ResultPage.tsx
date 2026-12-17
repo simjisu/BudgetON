@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { getResult } from '../../../api/resultApi'
+import { useMe } from '../../../api/userApi'
 import type { ResultResponse } from '../../../types/result'
+import type { LoginState } from '../../auth/loginState'
 import ErrorPage from '../../status/ErrorPage'
 import NotFoundPage from '../../status/NotFoundPage'
 import { md, won } from '../entry/entryText'
@@ -25,12 +27,20 @@ export default function ResultPage() {
   const location = useLocation()
   const recordId = Number(useParams().recordId)
   const validId = Number.isInteger(recordId) && recordId > 0
+  const me = useMe()
   const { data, error, refetch } = useQuery({
     queryKey: ['result', recordId],
     queryFn: () => getResult(recordId),
-    enabled: validId,
+    enabled: validId && !!me.data,
   })
 
+  // SYS-009 로그인 전이면 로그인 화면으로, 로그인 뒤 이 화면으로 돌아온다.
+  // 로그인이 만료되면(401) App.tsx가 만료 안내를 들고 로그인 화면으로 옮긴다. 그때 또 보내면 안내가 지워지므로 보내지 않는다
+  if (me.data === null && window.location.pathname !== '/login') {
+    const state: LoginState = { from: location.pathname + location.search }
+    return <Navigate to="/login" replace state={state} />
+  }
+  if (me.isError) return <ErrorPage onRetry={() => void me.refetch()} />
   if (!validId || (error instanceof ApiError && error.code === 'RESULT_NOT_FOUND')) {
     return <NotFoundPage message={NOT_FOUND} onGoHome={() => navigate('/')} />
   }
