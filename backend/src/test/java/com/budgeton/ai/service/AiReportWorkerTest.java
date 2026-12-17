@@ -64,6 +64,7 @@ class AiReportWorkerTest {
 				new ReportNarrativeParser(JsonMapper.builder().build()), aiCall, props);
 		source = source(true, true, true);
 		when(loader.load(1L)).thenReturn(Optional.of(source));
+		when(loader.consentOn(any())).thenReturn(true);
 	}
 
 	static ReportSource source(boolean first, boolean consent, boolean success) {

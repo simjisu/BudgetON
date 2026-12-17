@@ -231,6 +231,20 @@ class ReportFigureCalculatorTest {
 	}
 
 	@Test
+	void 이번_회차_지출이_0원이어도_지난_30일_지출이_있으면_07은_합계_비교로_남는다() {
+		Input in = base().categories(List.of()).previous(Map.of(Category.FOOD, 120_000L, Category.ETC, 30_000L)).build();
+
+		ReportFiguresDto f = calculator.calculate(in);
+
+		assertThat(f.previous07()).isNotNull();
+		assertThat(f.previous07().previousTotal()).isEqualTo(150_000);
+		assertThat(f.previous07().currentTotal()).isZero();
+		assertThat(f.previous07().diff()).isEqualTo(-150_000);
+		assertThat(f.previous07().topCategories()).isEmpty(); // 이번 회차 상위 카테고리가 없다
+		assertThat(f.summary().previousDiff()).isEqualTo(-150_000L);
+	}
+
+	@Test
 	void 현재_합계는_결과의_총_지출이다() {
 		Input in = base().categories(List.of(new CategorySpent(Category.FOOD, 100, null, false)))
 				.previous(Map.of(Category.FOOD, 40L)).daily(Map.of()).build();

@@ -67,6 +67,7 @@ class AiReportCallLimitTest {
 	@BeforeEach
 	void setUp() {
 		when(loader.load(1L)).thenReturn(Optional.of(source));
+		when(loader.consentOn(any())).thenReturn(true);
 	}
 
 	ScriptedClient run(Object... script) {
@@ -164,6 +165,46 @@ class AiReportCallLimitTest {
 	@Test
 	void 한도_초과_뒤_칸_누락이_겹쳐도_두_번이다() {
 		assertFailed(run(QUOTA, MISSING));
+	}
+
+	// ---- 첫 호출 도중 AI 분석 동의가 철회된 경우: 재시도 직전에 확인해 추가 호출을 하지 않는다 ----
+
+	void assertNoRetryAfterRevoke(Object first) {
+		when(loader.consentOn(any())).thenReturn(false);
+
+		ScriptedClient client = run(first);
+
+		assertThat(client.models).hasSize(1);
+		verify(recorder).fail(source);
+		verify(recorder, never()).complete(any(), any(), any());
+	}
+
+	@Test
+	void 첫_호출_실패_뒤_동의가_철회됐으면_다시_부르지_않는다() {
+		assertNoRetryAfterRevoke(CALL_ERROR);
+	}
+
+	@Test
+	void 한도_초과_뒤_동의가_철회됐으면_다시_부르지_않는다() {
+		assertNoRetryAfterRevoke(QUOTA);
+	}
+
+	@Test
+	void JSON_오류_뒤_동의가_철회됐으면_다시_부르지_않는다() {
+		assertNoRetryAfterRevoke(NOT_JSON);
+	}
+
+	@Test
+	void 칸_누락_뒤_동의가_철회됐으면_다시_부르지_않는다() {
+		assertNoRetryAfterRevoke(MISSING);
+	}
+
+	@Test
+	void 첫_호출이_성공하면_동의를_다시_확인하지_않는다() {
+		when(loader.consentOn(any())).thenReturn(false);
+
+		assertDone(run(GOOD), 1);
+		verify(loader, never()).consentOn(any());
 	}
 
 }

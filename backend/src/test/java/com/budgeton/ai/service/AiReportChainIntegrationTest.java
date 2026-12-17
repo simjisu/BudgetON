@@ -247,6 +247,22 @@ class AiReportChainIntegrationTest {
 	}
 
 	@Test
+	void 첫_호출_도중_동의가_철회되면_두_번째_호출_없이_리포트를_지운다() {
+		RoundResult result = fixture.result(round, me, ResultType.SUCCESS, "50.00");
+		fixture.report(result, me);
+		when(aiClient.generate(any())).thenAnswer(inv -> {
+			jdbc.update("update users set ai_consent = false where id = ?", me.getId());
+			throw new AiCallException("실패", false);
+		});
+
+		worker.requeueMaking();
+
+		await(() -> aiReportRepository.findByResultId(result.getId()).isEmpty(), "리포트 삭제");
+		verify(aiClient, times(1)).generate(any());
+		assertThat(reportNotifications()).isZero();
+	}
+
+	@Test
 	void 다른_회차의_완료된_리포트는_동의를_꺼도_그대로다() {
 		RoundResult done = fixture.result(round, me, ResultType.SUCCESS, "50.00");
 		AiReport doneReport = fixture.report(done, me);

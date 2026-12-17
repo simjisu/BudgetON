@@ -45,6 +45,13 @@ class ReportSourceLoader {
 		this.calculator = calculator;
 	}
 
+	/** 지금 이 리포트 주인의 AI 분석 동의가 켜져 있는지(Gemini 재시도 직전 확인용). 리포트가 없으면 false. */
+	@Transactional(readOnly = true)
+	boolean consentOn(Long reportId) {
+		return aiReportRepository.findById(reportId).map(r -> r.getUser() != null && r.getUser().isAiConsent())
+				.orElse(false);
+	}
+
 	/** MAKING인 리포트만 읽는다. 없거나 이미 끝났으면 비어 있다. */
 	@Transactional(readOnly = true)
 	Optional<ReportSource> load(Long reportId) {

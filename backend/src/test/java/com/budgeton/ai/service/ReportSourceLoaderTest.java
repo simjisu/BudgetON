@@ -110,6 +110,26 @@ class ReportSourceLoaderTest {
 	}
 
 	@Test
+	void 이번_회차_지출이_없어도_지난_30일_지출이_있으면_07을_담는다() {
+		RoundResult mine = fixture.result(round, me, ResultType.SUCCESS, "0.00");
+		expense(me, start.minusDays(5), Category.FOOD, 80_000);
+
+		var figures = load(fixture.report(mine, me)).figures();
+
+		assertThat(figures.previous07()).isNotNull();
+		assertThat(figures.previous07().previousTotal()).isEqualTo(80_000);
+		assertThat(figures.previous07().diff()).isEqualTo(-80_000);
+		assertThat(figures.summary().previousDiff()).isEqualTo(-80_000L);
+	}
+
+	@Test
+	void 이번_회차도_지난_30일도_지출이_없으면_07은_null이다() {
+		RoundResult mine = fixture.result(round, me, ResultType.SUCCESS, "0.00");
+
+		assertThat(load(fixture.report(mine, me)).figures().previous07()).isNull();
+	}
+
+	@Test
 	void 실패하면_성공한_참여자_중_소진율이_가장_낮은_사람이_비교_대상이다() {
 		RoundResult mine = fixture.result(round, me, ResultType.FAIL, "130.00");
 		spend(mine, Category.FOOD, 390_000, null);

@@ -128,7 +128,7 @@ public class AiReportWorker {
 		try {
 			Prompt prompt = promptBuilder.build(source.figures(), source.success(), source.burnRate(),
 					source.peerBurnRate());
-			Parsed<ReportNarrativeDto> generated = generate(prompt);
+			Parsed<ReportNarrativeDto> generated = generate(prompt, reportId);
 			narrative = generated.value();
 			model = generated.model();
 		} catch (RuntimeException e) {
@@ -145,10 +145,11 @@ public class AiReportWorker {
 	/**
 	 * Gemini 호출(트랜잭션 밖). 호출 실패·JSON 오류·칸 누락·개수 오류가 어떻게 섞여도
 	 * 한 번의 리포트에서 호출은 최대 2번이다(AiCallExecutor의 자동 재시도 1회 안에서 처리).
+	 * 재시도 직전에 AI 분석 동의를 다시 확인해, 그 사이 철회됐으면 추가 호출을 하지 않는다.
 	 */
-	private Parsed<ReportNarrativeDto> generate(Prompt prompt) {
+	private Parsed<ReportNarrativeDto> generate(Prompt prompt, Long reportId) {
 		return aiCall.jsonParsed(prompt.system(), prompt.user(), ReportPromptBuilder.RESPONSE_SCHEMA,
-				gemini.reportTimeout(), parser::parse);
+				gemini.reportTimeout(), parser::parse, () -> loader.consentOn(reportId));
 	}
 
 }

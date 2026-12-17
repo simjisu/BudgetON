@@ -4,6 +4,7 @@ import com.budgeton.ai.dto.AiResult;
 import com.budgeton.common.config.GeminiProperties;
 import java.time.Duration;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,28 +38,34 @@ public class AiCallExecutor {
 
 	/** 일반 글 답(AI 도우미). timeout은 props.chatTimeout()을 넘긴다. */
 	public AiResult text(String system, String user, Duration timeout) {
-		return call(system, user, null, timeout, result -> result);
+		return call(system, user, null, timeout, () -> true, result -> result);
 	}
 
 	/** JSON 답(AI 리포트). 답이 JSON이 아니면 실패로 보고 같은 규칙으로 1회 재시도한다. 칸 검사는 부른 쪽이 한다. */
 	public AiResult json(String system, String user, Map<String, Object> schema, Duration timeout) {
-		return call(system, user, schema, timeout, result -> result);
+		return call(system, user, schema, timeout, () -> true, result -> result);
 	}
 
 	/**
 	 * JSON 답을 받고 parser로 칸까지 읽는다. parser가 AiCallException을 던지면(칸 누락·개수 오류 등)
 	 * 호출 실패와 같은 1회 재시도 규칙을 쓴다. 호출 실패·JSON 오류·칸 오류가 섞여도 Gemini 호출은 최대 2번이다.
+	 * mayRetry: 재시도 직전에 물어본다. false면 재시도하지 않고 첫 오류를 그대로 던진다(예: 그 사이 AI 분석 동의 철회).
 	 */
 	public <T> Parsed<T> jsonParsed(String system, String user, Map<String, Object> schema, Duration timeout,
-			Function<String, T> parser) {
-		return call(system, user, schema, timeout, result -> new Parsed<>(parser.apply(result.text()), result.model()));
+			Function<String, T> parser, BooleanSupplier mayRetry) {
+		return call(system, user, schema, timeout, mayRetry,
+				result -> new Parsed<>(parser.apply(result.text()), result.model()));
 	}
 
 	private <R> R call(String system, String user, Map<String, Object> schema, Duration timeout,
-			Function<AiResult, R> finish) {
+			BooleanSupplier mayRetry, Function<AiResult, R> finish) {
 		try {
 			return attempt(props.model(), system, user, schema, timeout, finish);
 		} catch (AiCallException first) {
+			if (!mayRetry.getAsBoolean()) {
+				log.info("AI 호출 재시도 안 함: 재시도 직전 조건이 맞지 않음");
+				throw first;
+			}
 			String retryModel = first.isQuotaExceeded() ? props.fallbackModel() : props.model();
 			log.info("AI 호출 재시도: 사유={}, 모델={}", first.isQuotaExceeded() ? "한도 초과" : "실패", retryModel);
 			return attempt(retryModel, system, user, schema, timeout, finish);
