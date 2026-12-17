@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { searchPublicRooms } from '../../../api/publicRoomApi'
+import { useMe } from '../../../api/userApi'
 import type { PublicRoom } from '../../../types/publicRoom'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
 import type { EntryStart } from '../entry/RoomEntryFlow'
@@ -12,12 +13,14 @@ import { EMPTY_SEARCH, INCOME_TOP, fromSearchParams, incomeText, parseQuery, pub
 import type { PublicSearch } from './searchQuery'
 import { BTN, BTN_SM, CARD, CHIP, CHIP_OFF, GHOST, INPUT, METHOD_LABEL, PRIMARY } from './styles'
 
-/** CHL-002 챌린지 홈 · 공개방. 검색 조건은 주소(?q=…)에서 읽는다. */
+/** CHL-002 챌린지 홈 · 공개방. 검색 조건은 주소(?q=…)에서 읽는다. 로그인 전(SYS-009)은 둘러보기만, 만들기·참여는 비활성 */
 export default function PublicRoomsPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const search = fromSearchParams(params)
   const [entry, setEntry] = useState<EntryStart | null>(null)
+  // 로그인 전이거나 확인 중이면 방 만들기·참여 버튼을 막는다(챌린지 홈과 같음)
+  const signedIn = !!useMe().data
   const { data } = useQuery({
     queryKey: ['publicRooms', toApiParams(search)],
     queryFn: () => searchPublicRooms(toApiParams(search)),
@@ -40,6 +43,7 @@ export default function PublicRoomsPage() {
           <button
             type="button"
             className={`${BTN} ${PRIMARY}`}
+            disabled={!signedIn}
             onClick={() => setEntry({ kind: 'create', draft: { roomType: 'PUBLIC' } })}
           >
             + 공개방 만들기
@@ -53,7 +57,12 @@ export default function PublicRoomsPage() {
           <h2 className="m-0 mb-2 text-[17px] font-bold tracking-[-0.2px]">공개방 {data.totalCount}개</h2>
           {data.items.length ? (
             data.items.map((room) => (
-              <RoomRow key={room.roomId} room={room} onJoin={() => setEntry({ kind: 'publicRoom', roomId: room.roomId })} />
+              <RoomRow
+                key={room.roomId}
+                room={room}
+                canJoin={signedIn && room.joinable}
+                onJoin={() => setEntry({ kind: 'publicRoom', roomId: room.roomId })}
+              />
             ))
           ) : (
             <div className="flex flex-col items-center justify-center gap-1.5 px-2.5 py-[26px] text-center text-muted">
@@ -68,6 +77,7 @@ export default function PublicRoomsPage() {
           <button
             type="button"
             className={`${BTN_SM} ${PRIMARY}`}
+            disabled={!signedIn}
             onClick={() => setEntry({ kind: 'create', draft: draftFromSearch(search) })}
           >
             이 조건으로 방 만들기
@@ -156,7 +166,7 @@ function SearchForm({ initial, onApply }: { initial: PublicSearch; onApply: (sea
   )
 }
 
-function RoomRow({ room, onJoin }: { room: PublicRoom; onJoin: () => void }) {
+function RoomRow({ room, canJoin, onJoin }: { room: PublicRoom; canJoin: boolean; onJoin: () => void }) {
   const joined = room.blockReason === 'ALREADY_MEMBER'
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
@@ -178,8 +188,8 @@ function RoomRow({ room, onJoin }: { room: PublicRoom; onJoin: () => void }) {
       <StatusTags room={room} />
       <button
         type="button"
-        disabled={!room.joinable}
-        className={`${BTN_SM} ${room.joinable ? PRIMARY : GHOST}`}
+        disabled={!canJoin}
+        className={`${BTN_SM} ${canJoin ? PRIMARY : GHOST}`}
         onClick={onJoin}
       >
         {joined ? '참여 중' : '참여하기'}
