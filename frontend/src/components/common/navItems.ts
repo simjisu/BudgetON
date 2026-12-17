@@ -24,11 +24,16 @@ export const NAV_ITEMS = ALL_ITEMS.filter((item) => AI_ASSISTANT_ENABLED || item
 /**
  * 주소에 맞는 메뉴. 결과·AI 리포트 화면은 어느 메뉴에서 왔는지 주소만으로 알 수 없어 null을 돌려준다
  * (호출하는 쪽이 직전에 보던 메뉴를 쓴다).
- * 기록 화면은 홈에서 들어왔으면(state.from === 'home') 홈 메뉴를 강조한다.
+ * 기록 화면은 홈에서 들어왔으면(state.from === 'home') 홈 메뉴를, 챌린지에서 들어왔으면(state.from === 'challenge') 챌린지 메뉴를 강조한다.
  */
 export function sectionOf(pathname: string, state: unknown): NavKey | null {
   if (pathname === '/') return 'home'
-  if (pathname === '/records') return (state as { from?: string } | null)?.from === 'home' ? 'home' : 'history'
+  if (pathname === '/records') {
+    const from = (state as { from?: string } | null)?.from
+    if (from === 'home') return 'home'
+    if (from === 'challenge') return 'challenge'
+    return 'history'
+  }
   if (pathname === '/ai') return 'ai'
   if (pathname === '/notifications') return 'alerts'
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return 'prefs'
