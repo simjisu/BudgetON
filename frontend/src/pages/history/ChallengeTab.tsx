@@ -135,8 +135,9 @@ function RecordTable({ groups }: { groups: ChallengeRecord[][] }) {
               // 방 이름 칸은 여러 기간이 함께 쓰므로 줄이 아니라 기간·결과 칸만 연하게 한다. 나간 방은 묶음이 이미 연하다
               const faded = !left && !ongoing && !judged ? 'text-muted opacity-50' : ''
               const td = `px-3.5 align-top ${i === 0 ? 'pt-[18px]' : 'pt-2'} ${i === records.length - 1 ? 'pb-[18px]' : 'pb-2'}`
+              // 나갔다가 다시 들어오면 같은 회차가 여러 줄일 수 있어 결과 ID로 구분한다. 결과 ID가 없는 참여 중인 회차는 방마다 하나뿐이다
               return (
-                <tr key={r.roundId}>
+                <tr key={r.recordId ?? `ongoing-${r.roundId}`}>
                   {i === 0 && (
                     <td rowSpan={records.length} className="px-3.5 py-[18px] align-top">
                       <b className="text-[15px] break-all">{roomName}</b> {left && <span className={TAG}>나간 방</span>}
