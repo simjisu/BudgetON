@@ -8,4 +8,10 @@ public interface CognitoClient {
 	 * 토큰이 거부되면 UNAUTHORIZED, 그 밖의 호출 실패는 EXTERNAL_CALL_FAILED.
 	 */
 	CognitoUserAttributes getUserAttributes(String accessToken);
+
+	/**
+	 * Cognito DeleteUser로 토큰 주인의 계정을 지운다(탈퇴, USR-10). 지우면 되돌릴 수 없다.
+	 * 토큰이 거부되면 UNAUTHORIZED, 그 밖의 호출 실패는 EXTERNAL_CALL_FAILED.
+	 */
+	void deleteUser(String accessToken);
 }

@@ -41,6 +41,8 @@ spring:
 budgeton:
   demo-account-email: ${BUDGETON_DEMO_ACCOUNT_EMAIL:}
   invite-base-url: ${BUDGETON_INVITE_BASE_URL:http://localhost:5173}
+  # 로컬 전용: true면 탈퇴 때 Cognito 계정을 지우지 않는다. DB가 localhost가 아니면 서버가 시작되지 않는다(LocalFakeCognitoDeleteGuard).
+  local-fake-cognito-delete: ${BUDGETON_LOCAL_FAKE_COGNITO_DELETE:false}
   aws:
     region: ${BUDGETON_AWS_REGION:us-east-1}
     s3-bucket: ${BUDGETON_AWS_S3_BUCKET:}
