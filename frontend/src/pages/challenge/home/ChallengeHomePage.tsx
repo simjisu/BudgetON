@@ -36,6 +36,9 @@ const LINK = 'ml-auto border-0 bg-transparent p-0 text-[12px] font-medium text-a
 /** 로그인하면 챌린지 홈으로 돌아온다 */
 const LOGIN_STATE: LoginState = { from: '/challenges' }
 
+/** 기록 화면(HIS-001)이 '← 챌린지' 버튼을 보이도록 챌린지 홈에서 왔다고 알린다 */
+const FROM_CHALLENGE = { from: 'challenge' }
+
 /** CHL-001 챌린지 홈: 참여 중인 방, 진행 중인 공개방 4개, 지난 챌린지 4개. 로그인 전(SYS-009)은 공개방만 보여 준다 */
 export default function ChallengeHomePage() {
   const navigate = useNavigate()
@@ -172,7 +175,11 @@ function FinishedCard({ records, guest = false }: { records: ChallengeRecord[]; 
     <div className={`${CARD} min-w-0 flex-[1_1_380px]`}>
       <div className="mb-2 flex flex-wrap items-center gap-2.5">
         <h2 className="m-0 text-[17px] font-bold tracking-[-0.2px]">지난 챌린지</h2>
-        <button type="button" className={LINK} onClick={() => navigate('/records?tab=challenge')}>
+        <button
+          type="button"
+          className={LINK}
+          onClick={() => navigate('/records?tab=challenge', { state: FROM_CHALLENGE })}
+        >
           전체 보기 →
         </button>
       </div>
