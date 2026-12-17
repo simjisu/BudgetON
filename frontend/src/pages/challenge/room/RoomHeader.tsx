@@ -4,10 +4,10 @@ import { BTN_SM, CHIP, CHIP_OFF, GHOST } from '../public/styles'
 import Tag from '../public/Tag'
 import { limitButtonText } from './roomText'
 
-// 버튼이 여는 팝업(CHL-103·109·111·112·113)은 그 화면을 만들 때 연결한다.
+// 버튼이 여는 팝업(CHL-111·112·113)은 그 화면을 만들 때 연결한다.
 
 /** CHL-003·004 위쪽: 뒤로 가기, 방 이름·꼬리표, 방장 양도·초대 코드·한도·나가기 버튼 */
-export default function RoomHeader({ room }: { room: RoomDetail }) {
+export default function RoomHeader({ room, onChangeLimit }: { room: RoomDetail; onChangeLimit: () => void }) {
   const navigate = useNavigate()
   const { round } = room
   const notStarted = round.phase === 'NOT_STARTED'
@@ -41,7 +41,7 @@ export default function RoomHeader({ room }: { room: RoomDetail }) {
             </button>
           )}
           {limitText && (
-            <button type="button" className={button}>
+            <button type="button" className={button} onClick={onChangeLimit}>
               {limitText}
             </button>
           )}

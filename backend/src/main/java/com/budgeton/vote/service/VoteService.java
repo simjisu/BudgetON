@@ -28,6 +28,7 @@ import java.time.LocalDate;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -275,16 +276,51 @@ public class VoteService {
 
 	/**
 	 * 회차가 끝날 때(BT-01 판정, DEM-01 이 기간 종료하기) 진행 중 투표를 무효(회차 종료)로 끝내고 지금 참여자에게 알린다.
-	 * 회차를 잠근 쪽의 트랜잭션 안에서 부른다.
+	 * 회차를 잠근 쪽의 트랜잭션 안에서 부른다. 투표하기와 겹치지 않게 투표 행을 잠그고, 그사이 닫혔으면 그대로 둔다.
 	 */
 	public void invalidateByRoundEnd(Round round, OffsetDateTime now) {
-		voteRepository.findOpenByRoundId(round.getId()).ifPresent(vote -> {
+		lockOpenVote(round).ifPresent(vote -> {
 			vote.close(VoteStatus.INVALID_ROUND_END, now);
 			Room room = round.getRoom();
 			String displayTitle = VoteResponseDto.of(vote, null, false).displayTitle();
 			eventPublisher.publishEvent(notificationMessageFactory.voteInvalidRoundEnd(activeUserIds(room.getId()),
 					room.getId(), round.getId(), vote.getId(), room.getName(), displayTitle, round.getRoundNo()));
 		});
+	}
+
+	/**
+	 * 방이 사라질 때(ROM-06, USR-10) 진행 중 투표를 무효(회차 종료)로 끝낸다. 투표 알림은 보내지 않는다(방 소멸 알림만 간다).
+	 * 방을 잠근 쪽의 트랜잭션 안에서 부른다. 투표하기와 겹치지 않게 투표 행을 잠그고, 그사이 닫혔으면 그대로 둔다.
+	 */
+	public void invalidateByRoomDissolved(Round round, OffsetDateTime now) {
+		lockOpenVote(round).ifPresent(vote -> vote.close(VoteStatus.INVALID_ROUND_END, now));
+	}
+
+	/** 회차의 진행 중 투표를 잠가서 읽는다. 잠금을 기다리는 동안 다른 요청이 마감했으면 비어 있다. */
+	private Optional<Vote> lockOpenVote(Round round) {
+		return voteRepository.findOpenIdByRoundId(round.getId())
+				.flatMap(voteRepository::findByIdForUpdate)
+				.filter(Vote::isOpen);
+	}
+
+	/**
+	 * 제안자가 방을 나갈 때(ROM-06, USR-10) 그 사람이 올린 진행 중 한도 올리기 투표를 무효로 끝내고 남은 참여자에게 알린다.
+	 * 방 규칙 투표는 그대로 둔다. 방·회차를 잠근 쪽의 트랜잭션 안에서, 제안자를 나가게 한 뒤에 부른다(알림 대상이 남은 사람).
+	 */
+	public void invalidateByProposerLeft(Round round, Long proposerUserId, OffsetDateTime now) {
+		voteRepository.findOpenLimitUpIdByProposer(round.getId(), proposerUserId)
+				.flatMap(voteRepository::findByIdForUpdate)
+				.filter(Vote::isOpen)
+				.ifPresent(vote -> {
+					vote.close(VoteStatus.INVALID_PROPOSER_LEFT, now);
+					Room room = round.getRoom();
+					List<Long> recipients = activeUserIds(room.getId());
+					if (!recipients.isEmpty()) {
+						eventPublisher.publishEvent(notificationMessageFactory.voteInvalidProposerLeft(recipients,
+								room.getId(), round.getId(), vote.getId(), room.getName(),
+								VoteResponseDto.of(vote, null, false).displayTitle()));
+					}
+				});
 	}
 
 	/** 투표권자: 지금 참여 중이고 투표를 올린 시각 전에(같은 시각 포함) 참여했다. */

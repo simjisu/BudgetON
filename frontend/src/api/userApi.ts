@@ -15,6 +15,9 @@ export const getMe = () => api.get<MeResponse>('/users/me')
 /** USR-01 가입 등록. 본문을 빼면 서버가 Cognito 속성으로 채운다. 이미 등록됐으면 그대로 돌려준다 */
 export const registerMe = (body?: UserRegisterRequest) => api.post<MeResponse>('/users/me', body)
 
+/** USR-08 첫 방문 안내 완료. 이미 완료여도 204 */
+export const completeGuide = () => api.post<void>('/users/me/guide-done')
+
 /** 내 정보. 로그인 전이면 서버를 부르지 않고 null(둘러보기 화면이 로그인 화면으로 끌려가지 않게) */
 export function useMe() {
   return useQuery({

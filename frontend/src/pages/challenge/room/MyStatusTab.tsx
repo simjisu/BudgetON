@@ -7,7 +7,7 @@ import { CATEGORY_LABEL, chartColor, limitButtonText, pctText } from './roomText
 const rateColor = (rate: number) => (rate >= 100 ? 'var(--danger)' : rate >= 80 ? 'var(--warn)' : 'var(--accent)')
 
 /** 내 현황(나만 보임): 카테고리별 소비 현황 표와 내 소비 요약 */
-export default function MyStatusTab({ room }: { room: RoomDetail }) {
+export default function MyStatusTab({ room, onChangeLimit }: { room: RoomDetail; onChangeLimit: () => void }) {
   const { myLimit } = room
   const limitText = limitButtonText(room)
   const used = myLimit.categories.filter((c) => c.spentAmount > 0)
@@ -21,9 +21,12 @@ export default function MyStatusTab({ room }: { room: RoomDetail }) {
       <div className={`${box} flex-[3_1_520px]`}>
         <div className="mb-3 flex flex-wrap items-center gap-2.5">
           <b className="text-[16px]">내 카테고리별 소비 현황</b>
-          {/* CHL-103·109 연결은 그 화면을 만들 때 */}
           {limitText && (
-            <button type="button" className="ml-auto border-0 bg-transparent p-0 text-[12px] font-medium text-accent">
+            <button
+              type="button"
+              className="ml-auto border-0 bg-transparent p-0 text-[12px] font-medium text-accent"
+              onClick={onChangeLimit}
+            >
               {limitText}
             </button>
           )}

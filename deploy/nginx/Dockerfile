@@ -14,5 +14,7 @@ ARG VITE_COGNITO_CLIENT_ID
 RUN npm run build
 
 FROM nginx:stable
-COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
+# default.conf는 템플릿이다: 시작할 때 ${BUDGETON_DOMAIN}만 채워 conf.d/default.conf를 만든다
+COPY deploy/nginx/default.conf /etc/nginx/templates/default.conf.template
+COPY deploy/nginx/locations.conf /etc/nginx/budgeton-locations.conf
 COPY --from=build /repo/frontend/dist /usr/share/nginx/html

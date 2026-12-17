@@ -16,6 +16,16 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
 	@Query("select v from Vote v where v.round.id = :roundId and v.status = com.budgeton.vote.entity.VoteStatus.OPEN")
 	Optional<Vote> findOpenByRoundId(@Param("roundId") Long roundId);
 
+	/** 회차의 진행 중 투표 ID(방 소멸·회차 종료 무효). 잠그기 전에 엔티티를 읽어 두지 않게 ID만 */
+	@Query("select v.id from Vote v where v.round.id = :roundId and v.status = com.budgeton.vote.entity.VoteStatus.OPEN")
+	Optional<Long> findOpenIdByRoundId(@Param("roundId") Long roundId);
+
+	/** 그 사람이 올린 진행 중 한도 올리기 투표의 ID(ROM-06·USR-10 제안자 나감 무효). 잠그기 전에 엔티티를 읽어 두지 않게 ID만 */
+	@Query("select v.id from Vote v where v.round.id = :roundId and v.proposer.id = :userId"
+			+ " and v.status = com.budgeton.vote.entity.VoteStatus.OPEN"
+			+ " and v.voteType = com.budgeton.vote.entity.VoteType.LIMIT_UP")
+	Optional<Long> findOpenLimitUpIdByProposer(@Param("roundId") Long roundId, @Param("userId") Long userId);
+
 	/** 방에서 마지막으로 통과한 규칙 투표(ROM-03 lastRuleChange). 회차와 관계없이 끝난 시각이 가장 늦은 것 */
 	@Query("select v from Vote v where v.round.room.id = :roomId"
 			+ " and v.status = com.budgeton.vote.entity.VoteStatus.PASSED"

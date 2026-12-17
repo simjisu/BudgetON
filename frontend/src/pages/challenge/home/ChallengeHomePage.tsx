@@ -3,9 +3,12 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { getMyRooms, myRoomsQueryKey } from '../../../api/roomApi'
 import { searchPublicRooms } from '../../../api/publicRoomApi'
+import { useMe } from '../../../api/userApi'
 import type { PublicRoom } from '../../../types/publicRoom'
 import type { ChallengeRecord, RecordStatus } from '../../../types/record'
+import type { LoginState } from '../../auth/loginState'
 import RoomCards from '../../home/RoomCards'
+import ErrorPage from '../../status/ErrorPage'
 import { md } from '../entry/entryText'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
 import type { EntryStart } from '../entry/RoomEntryFlow'
@@ -30,11 +33,25 @@ const ICON =
   'inline-flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[10px] bg-sunk text-[11px] font-bold text-muted'
 const LINK = 'ml-auto border-0 bg-transparent p-0 text-[12px] font-medium text-accent'
 
-/** CHL-001 챌린지 홈: 참여 중인 방, 진행 중인 공개방 4개, 지난 챌린지 4개 */
+/** 로그인하면 챌린지 홈으로 돌아온다 */
+const LOGIN_STATE: LoginState = { from: '/challenges' }
+
+/** CHL-001 챌린지 홈: 참여 중인 방, 진행 중인 공개방 4개, 지난 챌린지 4개. 로그인 전(SYS-009)은 공개방만 보여 준다 */
 export default function ChallengeHomePage() {
+  const navigate = useNavigate()
   const [entry, setEntry] = useState<EntryStart | null>(null)
-  const { data } = useQuery({ queryKey: myRoomsQueryKey, queryFn: getMyRooms, throwOnError: true })
+  const me = useMe()
+  // 로그인 여부를 확인하는 동안(undefined)은 로그인 전으로 보지 않는다
+  const guest = me.data === null
+  const { data } = useQuery({
+    queryKey: myRoomsQueryKey,
+    queryFn: getMyRooms,
+    throwOnError: true,
+    enabled: !!me.data,
+  })
   const joinedCount = data?.joined.length ?? 0
+
+  if (me.isError) return <ErrorPage onRetry={() => void me.refetch()} />
 
   return (
     <>
@@ -42,18 +59,49 @@ export default function ChallengeHomePage() {
         <div>
           <h1 className="m-0 text-[28px] leading-[1.25] font-bold tracking-[-0.5px] text-balance">챌린지</h1>
           <div className="mt-1 text-[15px] text-muted">
-            참여 중 {joinedCount}/{MAX_ROOMS} · 친구와 30일 동안 함께 한도를 지켜요
+            {guest
+              ? '공개방은 둘러볼 수 있어요 · 참여는 로그인 후 가능해요'
+              : `참여 중 ${joinedCount}/${MAX_ROOMS} · 친구와 30일 동안 함께 한도를 지켜요`}
           </div>
         </div>
         <div className="ml-auto flex flex-wrap gap-1.5">
-          <button type="button" className={`${BTN} ${PRIMARY}`} onClick={() => setEntry({ kind: 'create' })}>
+          <button
+            type="button"
+            disabled={!me.data}
+            className={`${BTN} ${PRIMARY}`}
+            onClick={() => setEntry({ kind: 'create' })}
+          >
             + 방 만들기
           </button>
-          <button type="button" className={`${BTN} ${GHOST}`} onClick={() => setEntry({ kind: 'code' })}>
+          <button
+            type="button"
+            disabled={!me.data}
+            className={`${BTN} ${GHOST}`}
+            onClick={() => setEntry({ kind: 'code' })}
+          >
             초대 코드로 참여
           </button>
         </div>
       </div>
+      {guest && (
+        <div className={CARD}>
+          <div className="flex flex-col items-center gap-4 px-2.5 py-[26px] text-center text-muted">
+            로그인하면 참여 중인 챌린지가 여기에 보여요
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={`${BTN} ${PRIMARY}`}
+                onClick={() => navigate('/login', { state: LOGIN_STATE })}
+              >
+                로그인
+              </button>
+              <button type="button" className={`${BTN} ${GHOST}`} onClick={() => navigate('/signup')}>
+                회원가입
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {data &&
         (data.joined.length ? (
           <RoomCards home={{ rooms: data.joined, joinedCount, maxRooms: MAX_ROOMS }} />
@@ -62,9 +110,10 @@ export default function ChallengeHomePage() {
             참여 중인 챌린지가 없어요. 방을 만들거나 공개방에 참여해 보세요.
           </div>
         ))}
-      <div className="text-[12px] text-muted">참여 중인 방이 3개면 새 방을 만들거나 참여할 수 없어요.</div>
+      {!guest && <div className="text-[12px] text-muted">참여 중인 방이 3개면 새 방을 만들거나 참여할 수 없어요.</div>}
       <div className="flex flex-wrap items-stretch gap-[18px]">
         <PublicRoomsCard />
+        {guest && <FinishedCard records={[]} guest />}
         {data && <FinishedCard records={data.finished} />}
       </div>
       {entry && <RoomEntryFlow start={entry} onClose={() => setEntry(null)} />}
@@ -117,7 +166,7 @@ function PublicRoomRow({ room }: { room: PublicRoom }) {
 }
 
 /** 지난 챌린지 최근 4개. 나간 방·중도 포기는 연하게, 결과 페이지는 성공·실패만 */
-function FinishedCard({ records }: { records: ChallengeRecord[] }) {
+function FinishedCard({ records, guest = false }: { records: ChallengeRecord[]; guest?: boolean }) {
   const navigate = useNavigate()
   return (
     <div className={`${CARD} min-w-0 flex-[1_1_380px]`}>
@@ -156,7 +205,9 @@ function FinishedCard({ records }: { records: ChallengeRecord[] }) {
           )
         })
       ) : (
-        <div className="py-[18px] text-center text-[13px] text-muted">아직 끝난 챌린지가 없어요</div>
+        <div className="py-[18px] text-center text-[13px] text-muted">
+          {guest ? '로그인하면 지난 챌린지 기록이 보여요' : '아직 끝난 챌린지가 없어요'}
+        </div>
       )}
     </div>
   )

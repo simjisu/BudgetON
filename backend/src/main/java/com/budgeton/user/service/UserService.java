@@ -113,6 +113,14 @@ public class UserService {
 				Math.toIntExact(roundResultRepository.countByUserIdAndResult(userId, ResultType.SUCCESS)));
 	}
 
+	/** USR-08 첫 방문 안내 완료. 이미 완료였어도 그대로 성공(멱등). */
+	@Transactional
+	public void completeGuide(Long userId) {
+		User user = userRepository.findById(userId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_REGISTERED));
+		user.completeGuide();
+	}
+
 	/** 이름 1~20자, 전화번호 ^01\d{8,9}$, 닉네임 0~12자. Cognito에서 읽은 값도 같은 규칙. */
 	private void validate(String name, String phone, String nickname) {
 		List<FieldErrorDto> errors = new ArrayList<>();

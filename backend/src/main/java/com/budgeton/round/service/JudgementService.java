@@ -10,6 +10,7 @@ import com.budgeton.round.calc.PersonalJudgement;
 import com.budgeton.round.entity.CategoryLimit;
 import com.budgeton.round.entity.JudgeStatus;
 import com.budgeton.round.entity.MemberLimit;
+import com.budgeton.round.entity.ResultType;
 import com.budgeton.round.entity.Round;
 import com.budgeton.round.entity.RoundResult;
 import com.budgeton.round.entity.RoundResultCategory;
@@ -151,6 +152,19 @@ public class JudgementService {
 
 	/** 시작일~종료일 지출로 개인 판정. 카테고리는 9개 모두 저장한다(지출이 없으면 0원, 한도를 안 정했으면 null). */
 	private RoundResult personalResult(Round round, MemberLimit limit, OffsetDateTime now) {
+		return build(round, limit, null, now);
+	}
+
+	/**
+	 * 나가기·방 소멸(ROM-06, USR-10) 때 그 시점의 한도·지출·소진율·카테고리 지출로 결과를 만든다(ABANDONED·DISSOLVED).
+	 * 판정과 같은 계산을 쓰고 결과 종류만 정해 준다. 저장은 부르는 쪽이 한다.
+	 */
+	public RoundResult snapshot(Round round, MemberLimit limit, ResultType type, OffsetDateTime now) {
+		return build(round, limit, type, now);
+	}
+
+	/** type이 null이면 판정 결과(SUCCESS·FAIL)를 쓴다 */
+	private RoundResult build(Round round, MemberLimit limit, ResultType type, OffsetDateTime now) {
 		Long userId = limit.getMember().getUser().getId();
 		Map<Category, Long> spentByCategory = expenseRepository.sumByCategory(userId, round.getStartDate(),
 				round.getEndDate());
@@ -160,7 +174,8 @@ public class JudgementService {
 
 		PersonalJudgement judgement = judgementCalculator.personal(limit.getLimitAmount(), spent, categoryLimits,
 				spentByCategory);
-		RoundResult result = RoundResult.judged(round, limit.getMember(), judgement.result(), limit.getLimitAmount(),
+		RoundResult result = RoundResult.judged(round, limit.getMember(), type != null ? type : judgement.result(),
+				limit.getLimitAmount(),
 				spent, burnRateCalculator.rate(spent, limit.getLimitAmount()), now);
 		for (Category category : Category.values()) {
 			result.addCategory(category, spentByCategory.getOrDefault(category, 0L), categoryLimits.get(category));
