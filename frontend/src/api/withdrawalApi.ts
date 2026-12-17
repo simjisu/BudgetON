@@ -1,9 +1,10 @@
-import { mockWithdraw, mockWithdrawalCheck } from '../mocks/withdrawal'
 import { api } from './client'
 
-// 회원 탈퇴(USR-09·10)는 한지원 님 API(12/16 예정). 그때까지 임시 데이터로 SET-107을 만든다.
-// 작성: 장환희(한지원 님 확인). 서버가 생기면 false로 바꾸고, 연결을 확인하면 이 줄과 mocks/withdrawal.ts를 지운다.
-const USE_MOCK = true
+// 회원 탈퇴(USR-09·10)는 한지원 님 API. 작성: 장환희(한지원 님 확인)
+
+// TODO(USR-10): 서버에 USR-10이 들어오면 이 값을 지우고, WithdrawModal.tsx의 TODO(USR-10) 세 곳도 함께 고친다.
+/** 최종 탈퇴를 할 수 있는지. USR-10이 아직 없어 막아 둔다(지수 님 결정) */
+export const WITHDRAW_READY: boolean = false
 
 /** 04_코드값 WithdrawalBlockedReason */
 export type WithdrawalBlockedReason = 'JUDGING'
@@ -17,10 +18,10 @@ export type WithdrawalCheckResponse = {
 
 /** USR-09 GET /api/users/me/withdrawal-check */
 export function checkWithdrawal(): Promise<WithdrawalCheckResponse> {
-  return USE_MOCK ? mockWithdrawalCheck() : api.get<WithdrawalCheckResponse>('/users/me/withdrawal-check')
+  return api.get<WithdrawalCheckResponse>('/users/me/withdrawal-check')
 }
 
 /** USR-10 DELETE /api/users/me → 204. 판정 대기 방이 생겼으면 WITHDRAW_BLOCKED_JUDGING(409) */
 export function withdraw(): Promise<void> {
-  return USE_MOCK ? mockWithdraw() : api.delete('/users/me')
+  return api.delete('/users/me')
 }
