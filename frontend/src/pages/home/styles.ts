@@ -33,6 +33,7 @@ export const TAG = `${TAG_BASE} bg-sunk text-muted`
 export const TAG_ACCENT = `${TAG_BASE} bg-accent-soft text-accent`
 export const TAG_OK = `${TAG_BASE} bg-ok-soft text-ok`
 export const TAG_WARN = `${TAG_BASE} bg-warn-soft text-warn`
+export const TAG_BAD = `${TAG_BASE} bg-danger-soft text-danger`
 
 /** 불러오는 동안 보여 주는 회색 빈 상자. 크기는 className으로 카드 모양에 맞춘다 */
 export const SKELETON = 'rounded-[18px] bg-sunk'
