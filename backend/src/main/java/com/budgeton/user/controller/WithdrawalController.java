@@ -5,6 +5,8 @@ import com.budgeton.common.security.CurrentUser;
 import com.budgeton.common.security.LoginUser;
 import com.budgeton.user.dto.WithdrawalCheckResponseDto;
 import com.budgeton.user.service.WithdrawalService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,5 +26,12 @@ public class WithdrawalController {
 	@GetMapping("/withdrawal-check")
 	public ApiResultDto<WithdrawalCheckResponseDto> check(@LoginUser CurrentUser user) {
 		return ApiResultDto.ok(withdrawalService.check(user.userId()));
+	}
+
+	/** USR-10 회원 탈퇴. Cognito 삭제에 본인 access token을 쓴다. */
+	@DeleteMapping
+	public ResponseEntity<Void> withdraw(@LoginUser CurrentUser user) {
+		withdrawalService.withdraw(user.userId(), user.accessToken());
+		return ResponseEntity.noContent().build();
 	}
 }

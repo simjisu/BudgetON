@@ -1,10 +1,15 @@
 package com.budgeton.user.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.budgeton.common.infra.CognitoClient;
 import com.budgeton.room.entity.LeaveType;
 import com.budgeton.room.entity.LimitMethod;
 import com.budgeton.room.entity.Room;
@@ -31,7 +36,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-// USR-09 탈퇴 가능 여부 확인. 토큰 해석만 가짜로 둔다. 로컬 DB가 필요하고 저장한 내용은 되돌린다.
+// USR-09 탈퇴 가능 여부 확인 · USR-10 회원 탈퇴. 토큰 해석과 Cognito만 가짜로 둔다. 로컬 DB가 필요하고 저장한 내용은 되돌린다.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -59,6 +64,9 @@ class WithdrawalControllerTest {
 
 	@MockitoBean
 	JwtDecoder jwtDecoder;
+
+	@MockitoBean
+	CognitoClient cognitoClient;
 
 	User me;
 	LocalDate today;
@@ -131,6 +139,24 @@ class WithdrawalControllerTest {
 	void 로그인하지_않으면_401() throws Exception {
 		mockMvc.perform(get("/api/users/me/withdrawal-check"))
 				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void 탈퇴하면_204이고_본인_토큰으로_Cognito_계정을_지운다() throws Exception {
+		mockMvc.perform(delete("/api/users/me").header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isNoContent());
+
+		verify(cognitoClient).deleteUser("withdrawal-me");
+	}
+
+	@Test
+	void 판정_대기_방이_있으면_탈퇴는_409_WITHDRAW_BLOCKED_JUDGING() throws Exception {
+		joinedRoom(today.minusDays(30));
+
+		mockMvc.perform(delete("/api/users/me").header(HttpHeaders.AUTHORIZATION, TOKEN))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("WITHDRAW_BLOCKED_JUDGING"));
+		verify(cognitoClient, never()).deleteUser(any());
 	}
 
 }
