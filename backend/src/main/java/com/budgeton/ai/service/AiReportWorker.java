@@ -1,8 +1,7 @@
 package com.budgeton.ai.service;
 
-import com.budgeton.ai.client.AiCallException;
 import com.budgeton.ai.client.AiCallExecutor;
-import com.budgeton.ai.dto.AiResult;
+import com.budgeton.ai.client.AiCallExecutor.Parsed;
 import com.budgeton.ai.dto.ReportNarrativeDto;
 import com.budgeton.ai.entity.AiReport;
 import com.budgeton.ai.entity.ReportStatus;
@@ -129,8 +128,8 @@ public class AiReportWorker {
 		try {
 			Prompt prompt = promptBuilder.build(source.figures(), source.success(), source.burnRate(),
 					source.peerBurnRate());
-			Generated generated = generate(prompt);
-			narrative = generated.narrative();
+			Parsed<ReportNarrativeDto> generated = generate(prompt);
+			narrative = generated.value();
 			model = generated.model();
 		} catch (RuntimeException e) {
 			log.warn("AI 리포트 생성 실패: reportId={} 사유={}", reportId, e.getClass().getSimpleName());
@@ -143,22 +142,13 @@ public class AiReportWorker {
 		return true;
 	}
 
-	private record Generated(ReportNarrativeDto narrative, String model) {
-	}
-
-	/** Gemini 호출(트랜잭션 밖). 칸이 빠졌거나 개수가 틀린 답은 실패로 보고 한 번 더 부른다. */
-	private Generated generate(Prompt prompt) {
-		AiCallException lastInvalid = null;
-		for (int attempt = 0; attempt < 2; attempt++) {
-			AiResult result = aiCall.json(prompt.system(), prompt.user(), ReportPromptBuilder.RESPONSE_SCHEMA,
-					gemini.reportTimeout());
-			try {
-				return new Generated(parser.parse(result.text()), result.model());
-			} catch (AiCallException e) {
-				lastInvalid = e;
-			}
-		}
-		throw lastInvalid;
+	/**
+	 * Gemini 호출(트랜잭션 밖). 호출 실패·JSON 오류·칸 누락·개수 오류가 어떻게 섞여도
+	 * 한 번의 리포트에서 호출은 최대 2번이다(AiCallExecutor의 자동 재시도 1회 안에서 처리).
+	 */
+	private Parsed<ReportNarrativeDto> generate(Prompt prompt) {
+		return aiCall.jsonParsed(prompt.system(), prompt.user(), ReportPromptBuilder.RESPONSE_SCHEMA,
+				gemini.reportTimeout(), parser::parse);
 	}
 
 }

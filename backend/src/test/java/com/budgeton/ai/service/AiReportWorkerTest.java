@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.when;
 
 import com.budgeton.ai.client.AiCallException;
 import com.budgeton.ai.client.AiCallExecutor;
+import com.budgeton.ai.client.AiClient;
 import com.budgeton.ai.dto.AiResult;
 import com.budgeton.ai.dto.ReportFiguresDto;
 import com.budgeton.ai.dto.ReportNarrativeDto;
@@ -47,7 +49,8 @@ class AiReportWorkerTest {
 	AiReportRepository repository = mock(AiReportRepository.class);
 	ReportSourceLoader loader = mock(ReportSourceLoader.class);
 	ReportResultRecorder recorder = mock(ReportResultRecorder.class);
-	AiCallExecutor aiCall = mock(AiCallExecutor.class);
+	AiClient aiClient = mock(AiClient.class);
+	AiCallExecutor aiCall;
 	List<Runnable> pending = new ArrayList<>();
 	Executor manual = pending::add;
 	AiReportWorker worker;
@@ -56,6 +59,7 @@ class AiReportWorkerTest {
 	@BeforeEach
 	void setUp() {
 		GeminiProperties props = new GeminiProperties("key", "m", "f", Duration.ofSeconds(30), Duration.ofSeconds(60));
+		aiCall = new AiCallExecutor(aiClient, props, JsonMapper.builder().build());
 		worker = new AiReportWorker(manual, repository, loader, recorder,
 				new ReportPromptBuilder(new PromptTemplateLoader()),
 				new ReportNarrativeParser(JsonMapper.builder().build()), aiCall, props);
@@ -86,7 +90,7 @@ class AiReportWorkerTest {
 
 	@Test
 	void 대기열에_올리면_차례가_될_때_만들어서_저장한다() {
-		when(aiCall.json(any(), any(), any(), any())).thenReturn(new AiResult(GOOD, "model-x"));
+		when(aiClient.generate(any())).thenReturn(new AiResult(GOOD, "model-x"));
 
 		worker.enqueue(List.of(1L));
 		verifyNoInteractions(loader);
@@ -100,7 +104,7 @@ class AiReportWorkerTest {
 	@Test
 	void Gemini는_트랜잭션_밖에서_리포트_시간제한과_답_모양을_넣어_부른다() {
 		AtomicBoolean inTransaction = new AtomicBoolean(true);
-		when(aiCall.json(any(), any(), any(), any())).thenAnswer(inv -> {
+		when(aiClient.generate(any())).thenAnswer(inv -> {
 			inTransaction.set(TransactionSynchronizationManager.isActualTransactionActive());
 			return new AiResult(GOOD, "m");
 		});
@@ -109,7 +113,8 @@ class AiReportWorkerTest {
 		runAll();
 
 		assertThat(inTransaction).isFalse();
-		verify(aiCall).json(any(), any(), eq(ReportPromptBuilder.RESPONSE_SCHEMA), eq(Duration.ofSeconds(60)));
+		verify(aiClient).generate(argThat(r -> r.jsonSchema() == ReportPromptBuilder.RESPONSE_SCHEMA
+				&& r.timeout().equals(Duration.ofSeconds(60))));
 	}
 
 	@Test
@@ -119,12 +124,12 @@ class AiReportWorkerTest {
 		worker.enqueue(List.of(1L));
 		runAll();
 
-		verifyNoInteractions(aiCall, recorder);
+		verifyNoInteractions(aiClient, recorder);
 	}
 
 	@Test
 	void Gemini_호출이_실패하면_FAILED로_저장하고_알림_여부를_넘긴다() {
-		when(aiCall.json(any(), any(), any(), any())).thenThrow(new AiCallException("실패", false));
+		when(aiClient.generate(any())).thenThrow(new AiCallException("실패", false));
 
 		worker.enqueue(List.of(1L));
 		runAll();
@@ -135,24 +140,24 @@ class AiReportWorkerTest {
 
 	@Test
 	void 칸이_빠진_답이면_한_번_더_부르고_두_번째가_맞으면_저장한다() {
-		when(aiCall.json(any(), any(), any(), any())).thenReturn(new AiResult("{\"cause06\":[\"a\"]}", "m"),
+		when(aiClient.generate(any())).thenReturn(new AiResult("{\"cause06\":[\"a\"]}", "m"),
 				new AiResult(GOOD, "m2"));
 
 		worker.enqueue(List.of(1L));
 		runAll();
 
-		verify(aiCall, times(2)).json(any(), any(), any(), any());
+		verify(aiClient, times(2)).generate(any());
 		verify(recorder).complete(eq(source), any(), eq("m2"));
 	}
 
 	@Test
 	void 두_번_모두_칸이_빠지면_실패로_저장한다() {
-		when(aiCall.json(any(), any(), any(), any())).thenReturn(new AiResult("{}", "m"));
+		when(aiClient.generate(any())).thenReturn(new AiResult("{}", "m"));
 
 		worker.enqueue(List.of(1L));
 		runAll();
 
-		verify(aiCall, times(2)).json(any(), any(), any(), any());
+		verify(aiClient, times(2)).generate(any());
 		verify(recorder).fail(source, true);
 	}
 
@@ -164,7 +169,7 @@ class AiReportWorkerTest {
 		worker.enqueue(List.of(1L));
 		runAll();
 
-		verifyNoInteractions(aiCall);
+		verifyNoInteractions(aiClient);
 		verify(recorder).fail(off, false);
 	}
 
@@ -178,7 +183,7 @@ class AiReportWorkerTest {
 
 	@Test
 	void 처리가_끝나면_다시_올릴_수_있다() {
-		when(aiCall.json(any(), any(), any(), any())).thenReturn(new AiResult(GOOD, "m"));
+		when(aiClient.generate(any())).thenReturn(new AiResult(GOOD, "m"));
 		worker.enqueue(List.of(1L));
 		runAll();
 
@@ -249,7 +254,7 @@ class AiReportWorkerTest {
 
 	@Test
 	void 저장_직후_다시_시도가_접수됐다면_한_번_더_올린다() {
-		when(aiCall.json(any(), any(), any(), any())).thenReturn(new AiResult(GOOD, "m"));
+		when(aiClient.generate(any())).thenReturn(new AiResult(GOOD, "m"));
 		// 저장하는 사이에 직접 다시 시도(RPT-03)가 접수돼 MAKING으로 돌아온 경우
 		AiReport again = making(1L);
 		when(repository.findById(1L)).thenReturn(Optional.of(again));
@@ -276,7 +281,7 @@ class AiReportWorkerTest {
 	void 여러_개는_올린_순서대로_하나씩_처리한다() {
 		when(loader.load(2L)).thenReturn(Optional.of(source));
 		List<Long> order = new ArrayList<>();
-		when(aiCall.json(any(), any(), any(), any())).thenAnswer(inv -> {
+		when(aiClient.generate(any())).thenAnswer(inv -> {
 			order.add((long) order.size());
 			return new AiResult(GOOD, "m");
 		});
