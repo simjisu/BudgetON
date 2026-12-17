@@ -1,5 +1,6 @@
 package com.budgeton.ai.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 
 /**
@@ -9,5 +10,12 @@ import java.util.List;
  */
 public record ReportFiguresDto(ReportSummaryDto summary, ReportTeamDto team01, List<ReportCategoryDto> categories02,
 		List<ReportShareGapDto> shareVsOthers03, ReportCategoryDto top04, ReportWeeklyDto weekly05,
-		ReportPreviousDto previous07, Long peerResultId) {
+		ReportPreviousDto previous07, @JsonInclude(JsonInclude.Include.NON_NULL) Long peerResultId) {
+
+	/** RPT-01 응답용: 내부 저장용 peerResultId를 뺀다(API 명세에 없는 필드). */
+	public ReportFiguresDto withoutPeerResultId() {
+		return new ReportFiguresDto(summary, team01, categories02, shareVsOthers03, top04, weekly05, previous07,
+				null);
+	}
+
 }

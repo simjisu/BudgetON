@@ -119,8 +119,8 @@ public class AiReportWorker {
 		}
 		ReportSource source = loaded.get();
 		if (!source.consent()) {
-			// 동의를 끈 동안에는 새 분석을 하지 않는다. 알림 없이 FAILED로 두고, 동의를 켜면 [다시 시도]로 만들 수 있다.
-			recorder.fail(source, false);
+			// 동의를 끈 동안에는 새 분석을 하지 않는다. 리포트를 지우고(알림 없음) 다음 회차부터 분석한다.
+			recorder.discard(source);
 			return true;
 		}
 		ReportNarrativeDto narrative = null;
@@ -135,7 +135,7 @@ public class AiReportWorker {
 			log.warn("AI 리포트 생성 실패: reportId={} 사유={}", reportId, e.getClass().getSimpleName());
 		}
 		if (narrative == null) {
-			recorder.fail(source, true);
+			recorder.fail(source);
 		} else {
 			recorder.complete(source, narrative, model);
 		}

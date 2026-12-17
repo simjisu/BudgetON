@@ -320,4 +320,68 @@ class AiReportServiceTest {
 		assertBusiness(() -> service.retry(me.getId(), 0L), ErrorCode.REPORT_NOT_FOUND, NotFoundReason.REPORT);
 	}
 
+	// ---- 동의 철회로 지워진 리포트 ----
+
+	@Test
+	void 지워진_리포트는_상태가_null이고_직접_다시_시도할_수_없다() {
+		RoundResult mine = fixture.result(round, me, ResultType.SUCCESS, "50.00");
+		AiReport report = fixture.report(mine, me);
+		aiReportRepository.delete(report);
+		entityManager.flush();
+		entityManager.clear();
+
+		ReportStatusDto dto = service.status(me.getId(), mine.getId());
+
+		assertThat(dto.status()).isNull();
+		assertThat(dto.retryable()).isFalse();
+		assertBusiness(() -> service.retry(me.getId(), mine.getId()), ErrorCode.REPORT_NOT_FOUND, NotFoundReason.REPORT);
+		assertBusiness(() -> service.get(me.getId(), mine.getId()), ErrorCode.REPORT_NOT_FOUND, NotFoundReason.REPORT);
+		assertThat(requested()).isEmpty();
+	}
+
+	// ---- peerResultId는 응답에 없다 ----
+
+	@Test
+	void 응답의_figures에는_peerResultId가_없지만_저장된_내용에는_남는다() throws Exception {
+		RoundResult mine = fixture.result(round, me, ResultType.FAIL, "130.00");
+		RoundResult peerResult = fixture.result(round, friend, ResultType.SUCCESS, "40.00");
+		AiReport report = fixture.report(mine, me);
+		doneReport(report, peerResult.getId());
+
+		AiReportResponseDto dto = service.get(me.getId(), mine.getId());
+
+		assertThat(dto.content().figures().peerResultId()).isNull();
+		assertThat(dto.peer().displayName()).isEqualTo("친구");
+		assertThat(objectMapper.writeValueAsString(dto)).doesNotContain("peerResultId");
+		assertThat(aiReportRepository.findById(report.getId()).orElseThrow().getContent().get("figures")
+				.get("peerResultId").asLong()).isEqualTo(peerResult.getId());
+	}
+
+	@Test
+	void 지출이_없는_리포트도_보인다_null과_0_기준() throws Exception {
+		RoundResult mine = fixture.result(round, me, ResultType.SUCCESS, "0.00");
+		AiReport report = fixture.report(mine, me);
+		Input in = Input.builder().limitAmount(300_000).startDate(LocalDate.of(2026, 11, 1)).team(true, 1, 1)
+				.categories(List.of()).build();
+		report.complete(objectMapper.valueToTree(new ReportContentDto(new ReportFigureCalculator().calculate(in),
+				new ReportNarrativeDto(List.of("a", "b"), "c", List.of("d", "e")))), "m", fixture.now());
+		entityManager.flush();
+		entityManager.clear();
+
+		ReportFiguresDto f = service.get(me.getId(), mine.getId()).content().figures();
+
+		assertThat(f.top04()).isNull();
+		assertThat(f.summary().topCategory()).isNull();
+		assertThat(f.summary().topCategoryAmount()).isZero();
+		assertThat(f.summary().spentAmount()).isZero();
+		assertThat(f.summary().savedAmount()).isEqualTo(300_000);
+		assertThat(f.summary().exceededCategories()).isEmpty();
+		assertThat(f.summary().topWeekNo()).isEqualTo(1);
+		assertThat(f.summary().topWeekAmount()).isZero();
+		assertThat(f.categories02()).isEmpty();
+		assertThat(f.weekly05().weeks()).containsExactly(0L, 0L, 0L, 0L);
+		assertThat(f.shareVsOthers03()).isNull();
+		assertThat(f.previous07()).isNull();
+	}
+
 }

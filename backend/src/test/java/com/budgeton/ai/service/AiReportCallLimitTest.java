@@ -2,7 +2,6 @@ package com.budgeton.ai.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -85,12 +84,12 @@ class AiReportCallLimitTest {
 	void assertDone(ScriptedClient client, int calls) {
 		assertThat(client.models).hasSize(calls);
 		verify(recorder).complete(any(), any(), any());
-		verify(recorder, never()).fail(any(), anyBoolean());
+		verify(recorder, never()).fail(any());
 	}
 
 	void assertFailed(ScriptedClient client) {
 		assertThat(client.models).hasSize(2);
-		verify(recorder).fail(source, true);
+		verify(recorder).fail(source);
 		verify(recorder, never()).complete(any(), any(), any());
 	}
 

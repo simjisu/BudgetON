@@ -41,11 +41,14 @@ class ReportResultRecorder {
 		this.clock = clock;
 	}
 
-	/** 성공: content 저장·DONE. 처음 만든 것이면 '만들어졌어요' 알림. 이미 MAKING이 아니면 아무것도 하지 않는다. */
+	/**
+	 * 성공: content 저장·DONE. 처음 만든 것이면 '만들어졌어요' 알림. 이미 MAKING이 아니면 아무것도 하지 않는다.
+	 * 저장하는 순간 AI 분석 동의가 꺼져 있으면 저장하지 않고 리포트를 지운다(discard와 같은 규칙).
+	 */
 	@Transactional
 	void complete(ReportSource source, ReportNarrativeDto narrative, String model) {
 		AiReport report = lockMaking(source);
-		if (report == null) {
+		if (report == null || discardIfConsentOff(report)) {
 			return;
 		}
 		report.complete(objectMapper.valueToTree(new ReportContentDto(source.figures(), narrative)), model,
@@ -57,21 +60,43 @@ class ReportResultRecorder {
 	}
 
 	/**
-	 * 실패: FAILED·attemptCount 증가. notify가 참이고 처음 만든 것이면 '만들지 못했어요' 알림.
-	 * 동의가 꺼져 있어 부르지 않은 경우처럼 알리지 않을 때는 notify=false.
+	 * 실패: FAILED·attemptCount 증가. 처음 만든 것이면 '만들지 못했어요' 알림.
+	 * 저장하는 순간 AI 분석 동의가 꺼져 있으면 FAILED로 두지 않고 리포트를 지운다.
 	 */
 	@Transactional
-	void fail(ReportSource source, boolean notify) {
+	void fail(ReportSource source) {
 		AiReport report = lockMaking(source);
-		if (report == null) {
+		if (report == null || discardIfConsentOff(report)) {
 			return;
 		}
 		report.fail();
-		if (notify && source.firstAttempt()) {
+		if (source.firstAttempt()) {
 			NotificationEvent event = messageFactory.reportFailed(source.userId(), source.roomId(), source.roundId(),
 					source.resultId(), source.roomName(), source.roundNo());
 			eventPublisher.publishEvent(event);
 		}
+	}
+
+	/**
+	 * 처리를 시작하기 전에 AI 분석 동의가 꺼진 것을 알았을 때: MAKING 리포트를 지운다(알림 없음, Gemini 호출 없음).
+	 * 행이 없으면 리포트 상태는 null이고 직접 다시 시도할 수 없다(동의를 다시 켜도 다음 회차부터 만들어진다).
+	 */
+	@Transactional
+	void discard(ReportSource source) {
+		AiReport report = lockMaking(source);
+		if (report != null) {
+			aiReportRepository.delete(report);
+			log.info("AI 분석 동의가 꺼져 리포트를 만들지 않고 지움: reportId={}", source.reportId());
+		}
+	}
+
+	private boolean discardIfConsentOff(AiReport report) {
+		if (report.getUser() != null && report.getUser().isAiConsent()) {
+			return false;
+		}
+		aiReportRepository.delete(report);
+		log.info("AI 분석 동의가 꺼져 리포트를 저장하지 않고 지움: reportId={}", report.getId());
+		return true;
 	}
 
 	private AiReport lockMaking(ReportSource source) {

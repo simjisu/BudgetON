@@ -2,7 +2,6 @@ package com.budgeton.ai.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -98,7 +97,7 @@ class AiReportWorkerTest {
 
 		verify(recorder).complete(eq(source), eq(new ReportNarrativeDto(List.of("a", "b"), "x", List.of("c", "d"))),
 				eq("model-x"));
-		verify(recorder, never()).fail(any(), anyBoolean());
+		verify(recorder, never()).fail(any());
 	}
 
 	@Test
@@ -134,7 +133,7 @@ class AiReportWorkerTest {
 		worker.enqueue(List.of(1L));
 		runAll();
 
-		verify(recorder).fail(source, true);
+		verify(recorder).fail(source);
 		verify(recorder, never()).complete(any(), any(), any());
 	}
 
@@ -158,7 +157,7 @@ class AiReportWorkerTest {
 		runAll();
 
 		verify(aiClient, times(2)).generate(any());
-		verify(recorder).fail(source, true);
+		verify(recorder).fail(source);
 	}
 
 	@Test
@@ -170,7 +169,7 @@ class AiReportWorkerTest {
 		runAll();
 
 		verifyNoInteractions(aiClient);
-		verify(recorder).fail(off, false);
+		verify(recorder).discard(off);
 	}
 
 	@Test

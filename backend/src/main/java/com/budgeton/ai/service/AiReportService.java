@@ -88,7 +88,7 @@ public class AiReportService {
 				? objectMapper.treeToValue(report.getContent(), ReportContentDto.class) : null;
 		return new AiReportResponseDto(mine.getId(), report.getStatus(), round.getRoom().getName(),
 				round.getRoundNo(), round.getStartDate(), round.getEndDate(), report.getUser().displayName(),
-				mine.getResult(), mine.getBurnRate(), content, team, peer(content, round, userId));
+				mine.getResult(), mine.getBurnRate(), withoutPeerResultId(content), team, peer(content, round, userId));
 	}
 
 	/** RPT-02 상태 확인. 리포트 행이 없으면 status=null(동의가 꺼져 있던 기간). 본인 SUCCESS·FAIL 결과가 아니면 RESULT_NOT_FOUND. */
@@ -120,6 +120,11 @@ public class AiReportService {
 	private AiReport myReport(Optional<AiReport> found, Long userId) {
 		return found.filter(report -> report.getUser() != null && report.getUser().getId().equals(userId))
 				.orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_FOUND, NotFoundReason.REPORT, null));
+	}
+
+	/** peerResultId는 내부 저장용이라 응답에서 뺀다(API 명세 DTO에 없는 필드). */
+	private static ReportContentDto withoutPeerResultId(ReportContentDto content) {
+		return content == null ? null : new ReportContentDto(content.figures().withoutPeerResultId(), content.narrative());
 	}
 
 	/** 08 비교 대상: 저장된 결과 번호로 이름·소진율을 붙인다. 같은 회차의 결과가 아니면 쓰지 않는다. 탈퇴했으면 '(탈퇴한 사용자)'. */

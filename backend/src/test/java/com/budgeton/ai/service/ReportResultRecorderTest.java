@@ -102,7 +102,7 @@ class ReportResultRecorderTest {
 
 	@Test
 	void 처음_실패하면_FAILED로_저장하고_만들지_못했어요_알림을_낸다() {
-		recorder.fail(source(true), true);
+		recorder.fail(source(true));
 
 		AiReport saved = reload();
 		assertThat(saved.getStatus()).isEqualTo(ReportStatus.FAILED);
@@ -117,17 +117,77 @@ class ReportResultRecorderTest {
 		report.fail();
 		report.restart();
 
-		recorder.fail(source(false), true);
+		recorder.fail(source(false));
 
 		assertThat(reload().getAttemptCount()).isEqualTo((short) 2);
 		assertThat(notifications()).isEmpty();
 	}
 
-	@Test
-	void 알리지_않기로_하면_처음이어도_알림이_없다() {
-		recorder.fail(source(true), false);
+	void consentOff() {
+		entityManager.flush();
+		entityManager.createNativeQuery("update users set ai_consent = false where id = :id")
+				.setParameter("id", me.getId()).executeUpdate();
+		entityManager.clear();
+	}
 
-		assertThat(reload().getStatus()).isEqualTo(ReportStatus.FAILED);
+	boolean exists() {
+		entityManager.flush();
+		entityManager.clear();
+		return aiReportRepository.findById(report.getId()).isPresent();
+	}
+
+	@Test
+	void 처리_전에_동의가_꺼진_것을_알면_리포트를_지우고_알림도_없다() {
+		recorder.discard(source(true));
+
+		assertThat(exists()).isFalse();
+		assertThat(aiReportRepository.findByResultId(result.getId())).isEmpty();
+		assertThat(notifications()).isEmpty();
+	}
+
+	@Test
+	void 지운_리포트는_이미_MAKING이_아니면_건드리지_않는다() {
+		recorder.complete(source(true), narrative, "model-x");
+		events.clear();
+
+		recorder.discard(source(true));
+
+		assertThat(reload().getStatus()).isEqualTo(ReportStatus.DONE);
+		assertThat(notifications()).isEmpty();
+	}
+
+	@Test
+	void 다른_회차의_리포트는_지우지_않는다() {
+		Round other = fixture.round();
+		RoundResult otherResult = fixture.result(other, me, ResultType.SUCCESS, "50.00");
+		AiReport otherReport = fixture.report(otherResult, me);
+
+		recorder.discard(source(true));
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(aiReportRepository.findById(otherReport.getId())).isPresent();
+	}
+
+	@Test
+	void 저장하는_순간_동의가_꺼져_있으면_성공해도_저장하지_않고_지운다() {
+		ReportSource source = source(true);
+		consentOff();
+
+		recorder.complete(source, narrative, "model-x");
+
+		assertThat(exists()).isFalse();
+		assertThat(notifications()).isEmpty();
+	}
+
+	@Test
+	void 저장하는_순간_동의가_꺼져_있으면_실패해도_FAILED로_두지_않고_지운다() {
+		ReportSource source = source(true);
+		consentOff();
+
+		recorder.fail(source);
+
+		assertThat(exists()).isFalse();
 		assertThat(notifications()).isEmpty();
 	}
 
@@ -136,7 +196,7 @@ class ReportResultRecorderTest {
 		recorder.complete(source(true), narrative, "model-x");
 		events.clear();
 
-		recorder.fail(source(true), true);
+		recorder.fail(source(true));
 		recorder.complete(source(true), new ReportNarrativeDto(List.of("x", "y"), "z", List.of("p", "q")), "other");
 
 		AiReport saved = reload();

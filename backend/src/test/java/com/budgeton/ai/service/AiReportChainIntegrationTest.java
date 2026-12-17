@@ -230,17 +230,38 @@ class AiReportChainIntegrationTest {
 	}
 
 	@Test
-	void 처리_중에_동의를_끄면_Gemini를_부르지_않고_알림_없이_FAILED로_둔다() {
+	void 처리_전에_동의를_끄면_리포트를_지우고_Gemini도_알림도_없고_다시_켜도_다시_시도할_수_없다() {
 		RoundResult result = fixture.result(round, me, ResultType.SUCCESS, "50.00");
-		AiReport stuck = fixture.report(result, me);
+		fixture.report(result, me);
 		jdbc.update("update users set ai_consent = false where id = ?", me.getId());
 
 		worker.requeueMaking();
 
-		await(() -> report(result.getId()).getStatus() == ReportStatus.FAILED, "조용한 실패");
+		await(() -> aiReportRepository.findByResultId(result.getId()).isEmpty(), "리포트 삭제");
 		verify(aiClient, never()).generate(any());
 		assertThat(reportNotifications()).isZero();
-		assertThat(stuck.getId()).isNotNull();
+		jdbc.update("update users set ai_consent = true where id = ?", me.getId());
+		assertThat(service.status(me.getId(), result.getId()).status()).isNull();
+		assertThatThrownBy(() -> service.retry(me.getId(), result.getId())).isInstanceOf(BusinessException.class)
+				.satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.REPORT_NOT_FOUND));
+	}
+
+	@Test
+	void 다른_회차의_완료된_리포트는_동의를_꺼도_그대로다() {
+		RoundResult done = fixture.result(round, me, ResultType.SUCCESS, "50.00");
+		AiReport doneReport = fixture.report(done, me);
+		doneReport.complete(new tools.jackson.databind.json.JsonMapper().createObjectNode(), "m", fixture.now());
+		aiReportRepository.save(doneReport);
+		Round second = fixture.round();
+		RoundResult makingResult = fixture.result(second, me, ResultType.SUCCESS, "50.00");
+		fixture.report(makingResult, me);
+		jdbc.update("update users set ai_consent = false where id = ?", me.getId());
+
+		worker.requeueMaking();
+
+		await(() -> aiReportRepository.findByResultId(makingResult.getId()).isEmpty(), "처리 중인 것만 삭제");
+		assertThat(report(done.getId()).getStatus()).isEqualTo(ReportStatus.DONE);
+		verify(aiClient, never()).generate(any());
 	}
 
 }
