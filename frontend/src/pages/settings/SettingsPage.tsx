@@ -201,6 +201,7 @@ export default function SettingsPage() {
           {!guest && (
             <LinkRow
               title="회원 탈퇴"
+              desc={withdrawalCheck.isPending ? '확인하는 중…' : undefined}
               danger
               onClick={() => {
                 if (!withdrawalCheck.isPending) withdrawalCheck.mutate()
