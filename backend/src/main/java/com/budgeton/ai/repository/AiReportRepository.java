@@ -15,6 +15,11 @@ public interface AiReportRepository extends JpaRepository<AiReport, Long> {
 
 	Optional<AiReport> findByResultId(Long resultId);
 
+	/** 리포트를 FOR UPDATE로 잠그고 읽는다(처리 결과 저장). @Transactional 안에서만 부른다. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select a from AiReport a where a.id = :id")
+	Optional<AiReport> findByIdForUpdate(@Param("id") Long id);
+
 	/** 결과의 리포트를 FOR UPDATE로 잠그고 읽는다(다시 시도 중복 접수·처리 시작 확인). @Transactional 안에서만 부른다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select a from AiReport a where a.result.id = :resultId")
