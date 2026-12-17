@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 
 /** AI 리포트 시험용 데이터 만들기(시험에서만 쓴다). 로컬 DB가 켜져 있어야 한다. */
 @Component
-class AiReportFixture {
+public class AiReportFixture {
 
 	private static final AtomicInteger SEQ = new AtomicInteger();
 
@@ -44,11 +44,11 @@ class AiReportFixture {
 	@Autowired
 	Clock clock;
 
-	OffsetDateTime now() {
+	public OffsetDateTime now() {
 		return OffsetDateTime.now(clock);
 	}
 
-	User user(String name, boolean consent) {
+	public User user(String name, boolean consent) {
 		int n = SEQ.incrementAndGet();
 		User user = User.create("test-sub-ai-report-" + n + "-" + System.nanoTime(), "ai-report-" + n + "@test.invalid",
 				name, null, String.format("0000%07d", 9_000_000 + n % 1_000_000), now());
@@ -56,19 +56,19 @@ class AiReportFixture {
 		return userRepository.save(user);
 	}
 
-	Round round() {
+	public Round round() {
 		Room room = roomRepository.save(Room.create("리포트 방", RoomType.PUBLIC, LimitMethod.FIXED, 300_000L, null,
 				null, (short) 4));
 		return roundRepository.save(Round.first(room, LocalDate.now(clock).minusDays(30), null));
 	}
 
-	RoundResult result(Round round, User user, ResultType type, String burnRate) {
+	public RoundResult result(Round round, User user, ResultType type, String burnRate) {
 		RoomMember member = roomMemberRepository.save(RoomMember.join(round.getRoom(), user, false, now()));
 		return roundResultRepository.save(RoundResult.judged(round, member, type, 300_000L, 100_000L,
 				new BigDecimal(burnRate), now()));
 	}
 
-	AiReport report(RoundResult result, User user) {
+	public AiReport report(RoundResult result, User user) {
 		return aiReportRepository.save(AiReport.making(result, user));
 	}
 }
