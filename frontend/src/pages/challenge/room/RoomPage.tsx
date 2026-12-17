@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { getRoomDetail } from '../../../api/roomApi'
+import { useMe } from '../../../api/userApi'
+import type { LoginState } from '../../auth/loginState'
 import ErrorPage from '../../status/ErrorPage'
 import NotFoundPage from '../../status/NotFoundPage'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
@@ -36,10 +38,11 @@ export default function RoomPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const roomId = Number(useParams().roomId)
   const validId = Number.isInteger(roomId) && roomId > 0
+  const me = useMe()
   const { data: room, error, refetch } = useQuery({
     queryKey: ['room', roomId],
     queryFn: () => getRoomDetail(roomId),
-    enabled: validId,
+    enabled: validId && !!me.data,
   })
   useRoomLive(roomId, room?.round.phase === 'IN_PROGRESS')
 
@@ -64,6 +67,14 @@ export default function RoomPage() {
     searchParams.delete('open')
     setSearchParams(searchParams, { replace: true })
   }, [room, fromLink, searchParams, setSearchParams])
+
+  // SYS-009 로그인 전이면 로그인 화면으로, 로그인 뒤 이 화면으로 돌아온다.
+  // 로그인이 만료되면(401) App.tsx가 만료 안내를 들고 로그인 화면으로 옮긴다. 그때 또 보내면 안내가 지워지므로 보내지 않는다
+  if (me.data === null && window.location.pathname !== '/login') {
+    const state: LoginState = { from: location.pathname + location.search }
+    return <Navigate to="/login" replace state={state} />
+  }
+  if (me.isError) return <ErrorPage onRetry={() => void me.refetch()} />
 
   const notFound = !validId || (error instanceof ApiError && error.code === 'ROOM_NOT_FOUND')
   if (notFound) {
