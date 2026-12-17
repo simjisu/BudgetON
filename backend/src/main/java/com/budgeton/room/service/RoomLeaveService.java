@@ -25,6 +25,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -128,13 +129,46 @@ public class RoomLeaveService {
 		if (roundCalendar.awaitingJudgement(round, today)) {
 			throw new BusinessException(ErrorCode.ROUND_JUDGING);
 		}
+		leaveRoom(me, round, LeaveType.LEFT, today, OffsetDateTime.now(clock));
+	}
+
+	/**
+	 * USR-10 탈퇴의 나가기. 호출하는 쪽(WithdrawalService.withdraw) 트랜잭션 안에서 users 행을 먼저 잠근 뒤 부른다.
+	 * 순서(심지수 12/17): 참여 중인 방의 방 행을 ID 오름차순으로 모두 FOR UPDATE → 방마다 회차 FOR SHARE
+	 * → 판정 대기면 WITHDRAW_BLOCKED_JUDGING(전체 롤백) → ROM-06과 같은 나가기(WITHDRAWN).
+	 */
+	@Transactional
+	public void leaveAll(Long userId) {
+		List<RoomMember> members = roomMemberRepository.findActiveByUserId(userId).stream()
+				.sorted(Comparator.comparing(member -> member.getRoom().getId()))
+				.toList();
+		members.forEach(member -> roomRepository.findByIdForUpdate(member.getRoom().getId()));
+		LocalDate today = LocalDate.now(clock);
 		OffsetDateTime now = OffsetDateTime.now(clock);
+		for (RoomMember me : members) {
+			// 방을 잠그기 전에 다른 창에서 이미 나갔을 수 있어 잠근 뒤 다시 읽는다
+			entityManager.refresh(me);
+			if (!me.isActive()) {
+				continue;
+			}
+			Round round = roundRepository.findCurrentByRoomIdForShare(me.getRoom().getId()).orElseThrow();
+			if (roundCalendar.awaitingJudgement(round, today)) {
+				throw new BusinessException(ErrorCode.WITHDRAW_BLOCKED_JUDGING);
+			}
+			leaveRoom(me, round, LeaveType.WITHDRAWN, today, now);
+		}
+	}
+
+	/** ROM-06·USR-10 공통: 방 행을 잠그고 판정 대기가 아님을 확인한 뒤 부른다. */
+	private void leaveRoom(RoomMember me, Round round, LeaveType leaveType, LocalDate today, OffsetDateTime now) {
+		Long roomId = me.getRoom().getId();
+		Long userId = me.getUser().getId();
 		boolean started = !today.isBefore(round.getStartDate());
 
 		if (started) {
 			roundResultRepository.save(snapshot(round, me, ResultType.ABANDONED, now));
 		}
-		me.leave(LeaveType.LEFT, now);
+		me.leave(leaveType, now);
 		entityManager.flush();
 
 		Room room = me.getRoom();
