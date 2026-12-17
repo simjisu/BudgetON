@@ -1,5 +1,6 @@
 package com.budgeton.round.service;
 
+import com.budgeton.ai.dto.ReportStatusDto;
 import com.budgeton.ai.entity.AiReport;
 import com.budgeton.ai.entity.ReportStatus;
 import com.budgeton.ai.repository.AiReportRepository;
@@ -10,7 +11,10 @@ import com.budgeton.common.exception.NotFoundReason;
 import com.budgeton.room.entity.RoomMember;
 import com.budgeton.room.repository.RoomMemberRepository;
 import com.budgeton.round.calc.RoundCalendar;
+import com.budgeton.round.dto.CategoryResultDto;
 import com.budgeton.round.dto.ChallengeRecordDto;
+import com.budgeton.round.dto.MemberResultDto;
+import com.budgeton.round.dto.ResultResponseDto;
 import com.budgeton.round.entity.RecordResultFilter;
 import com.budgeton.round.entity.RecordStatus;
 import com.budgeton.round.entity.ResultType;
@@ -31,7 +35,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 결과(RES-02)와 기록(REC-01·02, ROM-02 지난 챌린지). */
+/** 결과(RES-01·02)와 기록(REC-01·02, ROM-02 지난 챌린지). */
 @Service
 public class ResultQueryService {
 
@@ -56,12 +60,37 @@ public class ResultQueryService {
 		this.clock = clock;
 	}
 
+	/**
+	 * RES-01 챌린지 결과: 내 결과 + 방 결과 + 같은 회차 참여자 결과(나 먼저, 그다음 소진율 낮은 순) + 내 카테고리 + 리포트 상태.
+	 * 다른 참여자는 비율과 성공 여부만 담는다.
+	 */
+	@Transactional(readOnly = true)
+	public ResultResponseDto result(Long userId, Long recordId) {
+		RoundResult mine = myJudgedResult(userId, recordId);
+		List<MemberResultDto> members = roundResultRepository.findJudgedByRoundId(mine.getRound().getId()).stream()
+				.map(result -> MemberResultDto.of(result, userId))
+				.sorted(Comparator.comparing(MemberResultDto::me).reversed()
+						.thenComparing(MemberResultDto::burnRate))
+				.toList();
+		List<CategoryResultDto> categories = mine.getCategories().stream()
+				.map(CategoryResultDto::from)
+				.sorted(Comparator.comparing(CategoryResultDto::category))
+				.toList();
+		AiReport report = aiReportRepository.findByResultId(mine.getId()).orElse(null);
+		return ResultResponseDto.of(mine, members, categories,
+				ReportStatusDto.of(report, mine.getUser().isAiConsent()));
+	}
+
 	/** RES-02 판정 완료 팝업을 봤다고 기록한다. 이미 기록돼 있으면 그대로 둔다(멱등). */
 	@Transactional
 	public void markPopupSeen(Long userId, Long recordId) {
-		RoundResult result = roundResultRepository.findByIdAndUserIdAndResultIn(recordId, userId, JUDGED)
+		myJudgedResult(userId, recordId).markPopupSeen(OffsetDateTime.now(clock));
+	}
+
+	/** 본인 SUCCESS·FAIL 결과. 그 밖에는 RESULT_NOT_FOUND */
+	private RoundResult myJudgedResult(Long userId, Long recordId) {
+		return roundResultRepository.findByIdAndUserIdAndResultIn(recordId, userId, JUDGED)
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESULT_NOT_FOUND, NotFoundReason.RESULT, null));
-		result.markPopupSeen(OffsetDateTime.now(clock));
 	}
 
 	/**

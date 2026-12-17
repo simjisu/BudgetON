@@ -18,6 +18,11 @@ public interface RoundResultRepository extends JpaRepository<RoundResult, Long> 
 	/** 내 결과 중 결과 종류가 results에 드는 것(RES-01·02는 SUCCESS·FAIL만 본인 결과로 본다) */
 	Optional<RoundResult> findByIdAndUserIdAndResultIn(Long id, Long userId, Collection<ResultType> results);
 
+	/** RES-01 같은 회차의 SUCCESS·FAIL 결과. 탈퇴한 사람(user 없음)도 넣는다 */
+	@Query("select r from RoundResult r left join fetch r.user where r.round.id = :roundId"
+			+ " and r.result in (com.budgeton.round.entity.ResultType.SUCCESS, com.budgeton.round.entity.ResultType.FAIL)")
+	List<RoundResult> findJudgedByRoundId(@Param("roundId") Long roundId);
+
 	/** 판정 완료 팝업 대상(ROM-03 judgedPopup): 그 방 roundNo 회차의 내 SUCCESS·FAIL 결과 중 아직 팝업을 보지 않은 것 */
 	@Query("select r from RoundResult r join fetch r.round where r.user.id = :userId"
 			+ " and r.round.room.id = :roomId and r.round.roundNo = :roundNo and r.popupSeenAt is null"
