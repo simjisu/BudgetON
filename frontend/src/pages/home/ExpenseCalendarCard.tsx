@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router'
 import { CATEGORY_LABEL, type Expense, type ExpenseCalendar, type ExpensePage } from '../../types/expense'
 import type { RecordsState } from '../history/recordsState'
+import { useGoLogin } from '../settings/settingsShared'
 import { addDays, addMonths, DOW, md, parseYmd, short, won } from './format'
 import { BTN_SM, CARD, CHIP, CHIP_XS, GHOST, H2, PRIMARY, SKELETON } from './styles'
 
@@ -21,6 +22,8 @@ type Props = {
   onEdit: (expense: Expense) => void
   /** HOM-103 가계부 삭제 확인 */
   onDelete: (expense: Expense) => void
+  /** 로그인 전(SYS-009): 작성·이전 기록 조회는 로그인 화면으로 간다 */
+  guest?: boolean
 }
 
 /** HOM-001 'n월 지출 기록' 카드: 달력(EXP-06)과 선택한 날 내역(EXP-04) */
@@ -34,8 +37,10 @@ export default function ExpenseCalendarCard({
   onWrite,
   onEdit,
   onDelete,
+  guest = false,
 }: Props) {
   const navigate = useNavigate()
+  const goLogin = useGoLogin()
   const [year, month] = calendar.month.split('-').map(Number)
   const editable = selectedDate >= calendar.writableFrom && selectedDate <= calendar.writableTo
   const range = `${md(calendar.writableFrom)} ~ ${md(calendar.writableTo)}`
@@ -64,8 +69,8 @@ export default function ExpenseCalendarCard({
       <div className="flex min-w-0 flex-[2_1_280px] flex-col gap-2.5">
         <div className="flex min-h-[34px] items-center justify-end">
           {editable && (
-            <button type="button" className={`${BTN_SM} ${PRIMARY}`} onClick={onWrite}>
-              + 가계부 작성
+            <button type="button" className={`${BTN_SM} ${guest ? GHOST : PRIMARY}`} onClick={onWrite}>
+              {guest ? '로그인 후 작성' : '+ 가계부 작성'}
             </button>
           )}
         </div>
@@ -105,7 +110,7 @@ export default function ExpenseCalendarCard({
                   })
                 ) : (
                   <div className="flex flex-col items-center justify-center gap-1.5 px-2.5 py-[26px] text-center text-[12px] text-muted">
-                    이 날은 기록이 없어요
+                    {guest ? '로그인하면 내 기록이 보여요' : '이 날은 기록이 없어요'}
                   </div>
                 )}
               </div>
@@ -118,7 +123,13 @@ export default function ExpenseCalendarCard({
               ? `기록·수정은 지난달부터 다음 달까지 (${range}) 할 수 있어요`
               : `이 날짜는 확인만 할 수 있어요 · 기록·수정은 ${range}만`}
           </div>
-          <button type="button" className={`${BTN_SM} ${GHOST}`} onClick={() => navigate('/records?tab=ledger', { state: FROM_HOME })}>
+          <button
+            type="button"
+            className={`${BTN_SM} ${GHOST}`}
+            onClick={() =>
+              guest ? goLogin('/records?tab=ledger') : navigate('/records?tab=ledger', { state: FROM_HOME })
+            }
+          >
             이전 기록 조회 →
           </button>
         </div>

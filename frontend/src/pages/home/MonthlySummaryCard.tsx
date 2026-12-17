@@ -9,12 +9,14 @@ type Props = {
   /** 고를 수 있는 달(최근 6개월, yyyy-MM) */
   monthOptions: string[]
   onMonthChange: (month: string) => void
+  /** 로그인 전(SYS-009): 달을 고를 수 없고 로그인 안내를 보인다 */
+  guest?: boolean
 }
 
 type Row = { label: string; amount: number; ratio: number }
 
 /** HOM-001 'n월 가계부' 카드 (EXP-05) */
-export default function MonthlySummaryCard({ summary, monthOptions, onMonthChange }: Props) {
+export default function MonthlySummaryCard({ summary, monthOptions, onMonthChange, guest = false }: Props) {
   const [mode, setMode] = useState<'amount' | 'ratio'>('amount')
 
   // 상위 5개와 나머지를 묶은 '그 외'
@@ -36,8 +38,9 @@ export default function MonthlySummaryCard({ summary, monthOptions, onMonthChang
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className={H2}>{Number(summary.month.slice(5, 7))}월 가계부</h2>
         <select
-          className="ml-auto h-[34px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-fg outline-none focus:border-accent"
+          className="ml-auto h-[34px] rounded-[10px] border border-line bg-surface px-2.5 text-[13px] text-fg outline-none focus:border-accent disabled:cursor-not-allowed"
           aria-label="달 선택"
+          disabled={guest}
           value={summary.month}
           onChange={(e) => onMonthChange(e.target.value)}
         >
@@ -103,7 +106,7 @@ export default function MonthlySummaryCard({ summary, monthOptions, onMonthChang
           ))
         ) : (
           <div className="flex flex-col items-center justify-center gap-1.5 px-2.5 py-[26px] text-center text-[12px] text-muted">
-            이 달은 기록이 없어요
+            {guest ? '로그인하면 내 기록이 보여요' : '이 달은 기록이 없어요'}
           </div>
         )}
       </div>
