@@ -1,7 +1,7 @@
 import type { RoomDetail } from '../../../types/room'
 import { won } from '../entry/entryText'
 import { Bar, Donut } from './parts'
-import { CATEGORY_LABEL, chartColor, limitButtonText, pctText } from './roomText'
+import { CATEGORY_LABEL, categoryColor, limitButtonText, pctText } from './roomText'
 
 /** 카테고리 소진율 막대 색. 카테고리 경고 알림과 같은 기준(80%·100%). 방 화면 상태 표시(70%·90%)와는 다르다 */
 const rateColor = (rate: number) => (rate >= 100 ? 'var(--danger)' : rate >= 80 ? 'var(--warn)' : 'var(--accent)')
@@ -87,14 +87,14 @@ export default function MyStatusTab({ room, onChangeLimit }: { room: RoomDetail;
           ))}
         </div>
         <div className="flex items-center gap-[18px]">
-          <Donut values={used.map((c) => c.spentAmount)} colors={used.map((_, i) => chartColor(i))} size={150} stroke={26}>
+          <Donut values={used.map((c) => c.spentAmount)} colors={used.map((c) => categoryColor(c.category))} size={150} stroke={26}>
             <span className="text-[12px] text-muted">카테고리별</span>
             <b className="text-[12px]">사용 비율</b>
           </Donut>
           <div className="min-w-0 flex-1">
-            {used.map((c, i) => (
+            {used.map((c) => (
               <div key={c.category} className="flex items-center gap-2 py-0.5 text-[12px]">
-                <span className="h-[9px] w-[9px] flex-none rounded-[3px]" style={{ background: chartColor(i) }} />
+                <span className="h-[9px] w-[9px] flex-none rounded-[3px]" style={{ background: categoryColor(c.category) }} />
                 <span className="flex-1">{CATEGORY_LABEL[c.category]}</span>
                 <span className="tabular-nums">{Math.round((c.spentAmount / total) * 100)}%</span>
               </div>

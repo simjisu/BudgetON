@@ -59,5 +59,18 @@ export const BUCKET: Record<ShareBucket, { label: string; color: string }> = {
   OTHERS: { label: '그 외', color: 'var(--c7)' },
 }
 
-/** 차트 색 7개를 차례대로 */
-export const chartColor = (index: number) => `var(--c${(index % 7) + 1})`
+/** 카테고리가 속한 사람별 소비 구성 묶음(04_코드값 ShareBucket: 의료·선물·교육은 그 외) */
+const CATEGORY_BUCKET: Record<Category, ShareBucket> = {
+  FOOD: 'FOOD',
+  TRANSPORT: 'TRANSPORT',
+  SHOPPING: 'SHOPPING',
+  HOUSING_TELECOM: 'HOUSING_TELECOM',
+  MEDICAL: 'OTHERS',
+  CULTURE_LEISURE: 'CULTURE_LEISURE',
+  GIFT: 'OTHERS',
+  EDUCATION: 'OTHERS',
+  ETC: 'ETC',
+}
+
+/** 내 현황 카테고리 색. 같은 카테고리가 그래프마다 같은 색이 되게 사람별 소비 구성 묶음 색을 쓴다(심지수 12/18) */
+export const categoryColor = (category: Category) => BUCKET[CATEGORY_BUCKET[category]].color
