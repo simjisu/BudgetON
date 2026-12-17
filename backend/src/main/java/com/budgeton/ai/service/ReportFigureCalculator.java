@@ -49,10 +49,11 @@ public class ReportFigureCalculator {
 	 * 계산에 필요한 값. daily: 회차 30일 날짜별 내 지출 합계(없는 날은 빼도 된다).
 	 * others: 다른 참여자별 카테고리 지출(나 제외, 탈퇴해 비어 있거나 지출이 없는 사람은 평균에서 뺀다).
 	 * previous: 회차 시작일 바로 전 30일의 내 카테고리별 지출. 그 기간 지출 기록이 없으면 null.
+	 * peerResultId: 08 비교 대상의 결과 번호(selectPeerResultId로 고른다). 없으면 null.
 	 */
 	public record Input(long limitAmount, LocalDate startDate, boolean teamSuccess, int targetCount,
 			int successCount, List<CategorySpent> categories, Map<LocalDate, Long> daily,
-			List<Map<Category, Long>> others, Map<Category, Long> previous) {
+			List<Map<Category, Long>> others, Map<Category, Long> previous, Long peerResultId) {
 
 		public static Builder builder() {
 			return new Builder();
@@ -68,6 +69,7 @@ public class ReportFigureCalculator {
 			private Map<LocalDate, Long> daily = Map.of();
 			private List<Map<Category, Long>> others = List.of();
 			private Map<Category, Long> previous;
+			private Long peerResultId;
 
 			public Builder limitAmount(long v) {
 				this.limitAmount = v;
@@ -106,9 +108,14 @@ public class ReportFigureCalculator {
 				return this;
 			}
 
+			public Builder peerResultId(Long v) {
+				this.peerResultId = v;
+				return this;
+			}
+
 			public Input build() {
 				return new Input(limitAmount, startDate, teamSuccess, targetCount, successCount, categories, daily,
-						others, previous);
+						others, previous, peerResultId);
 			}
 		}
 	}
@@ -136,7 +143,7 @@ public class ReportFigureCalculator {
 				shareVsOthers(in), top04,
 				new ReportWeeklyDto(weeks, maxWeekNo, divideRound(weeks.stream().mapToLong(Long::longValue).sum(), WEEKS),
 						weeks.get(WEEKS - 1) < weeks.get(WEEKS - 2)),
-				previous07);
+				previous07, in.peerResultId());
 	}
 
 	/** 08 비교 대상의 결과 번호: 성공한 사람 중 소진율이 가장 낮은 사람(같으면 결과 번호가 작은 쪽). 없으면 null. */

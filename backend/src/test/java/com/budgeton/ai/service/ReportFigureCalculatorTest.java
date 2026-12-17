@@ -239,6 +239,12 @@ class ReportFigureCalculatorTest {
 	}
 
 	@Test
+	void 비교_대상_결과_번호는_숫자와_함께_담긴다() {
+		assertThat(calculator.calculate(base().peerResultId(7L).build()).peerResultId()).isEqualTo(7L);
+		assertThat(calculator.calculate(base().build()).peerResultId()).isNull();
+	}
+
+	@Test
 	void 비교_대상은_성공자_중_소진율이_가장_낮은_사람이다() {
 		List<PeerCandidate> c = List.of(
 				new PeerCandidate(1, ResultType.FAIL, new BigDecimal("120.00")),
