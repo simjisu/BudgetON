@@ -105,7 +105,8 @@ export default function RoomPage() {
   return (
     <>
       {/* 판정 대기면 잠금 팝업 뒤 화면을 Tab 키로도 누를 수 없게 막는다 */}
-      <div inert={awaiting}>
+      {/* 감싸는 칸이 하나라 바깥 틀의 간격이 안쪽에 닿지 않으므로, 같은 간격(22px)을 여기서 준다 */}
+      <div inert={awaiting} className="flex flex-col gap-[22px]">
         <RoomHeader room={room} onChangeLimit={openLimit} />
         {phase === 'NOT_STARTED' ? (
           <RecruitingView room={room} onEditLimit={openLimit} />
