@@ -144,11 +144,9 @@ function PeopleTab({ members }: { members: MemberRate[] }) {
                   ))}
                 </div>
               </div>
-              {top && (
-                <div className="mt-1.5 text-[12px] text-muted">
-                  가장 많이 쓴 곳: {BUCKET[top.bucket].label} {top.ratio}%
-                </div>
-              )}
+              <div className="mt-1.5 text-[12px] text-muted">
+                {top ? `가장 많이 쓴 곳: ${BUCKET[top.bucket].label} ${top.ratio}%` : '지출 없음'}
+              </div>
             </div>
           )
         })}
