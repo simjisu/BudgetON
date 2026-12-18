@@ -6,6 +6,7 @@ import { useResetProfileImage, useUpdateProfile, useUploadProfileImage } from '.
 import { useMe } from '../../api/userApi'
 import { useToast } from '../../components/toast/toastContext'
 import type { MeResponse } from '../../types/user'
+import PasswordChangeModal from '../auth/PasswordChangeModal'
 import ErrorPage from '../status/ErrorPage'
 import { BTN, BTN_SM, CHIP, ERR, GHOST, INPUT, INPUT_FIXED, LABEL, PRIMARY, SKELETON } from '../home/styles'
 import { Avatar, PageHead } from './SettingsParts'
@@ -61,6 +62,7 @@ function ProfileForm({ me }: { me: MeResponse }) {
   const [name, setName] = useState(me.name)
   const [phone, setPhone] = useState(me.phone)
   const [errors, setErrors] = useState<Errors>({})
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const busy = mutation.isPending
   // 저장·사진 변경·기본 이미지로가 겹치면 늦게 온 응답이 옛 사진을 되살려 보일 수 있어, 하나가 끝날 때까지 서로 막는다
   const blocked = busy || resetImage.isPending || uploadImage.isPending
@@ -198,10 +200,16 @@ function ProfileForm({ me }: { me: MeResponse }) {
           {busy ? '저장하는 중…' : '저장'}
         </button>
       </div>
-      {/* TODO(SET-102, 심지수 담당): 비밀번호 변경 팝업이 생기면 연다. 지금은 눌러도 아무 일 없음 */}
-      <button type="button" className="self-center border-0 bg-transparent p-0 text-[12px] font-medium text-muted">
+      {/* 저장이 끝나면 화면이 옮겨져 열어 둔 팝업이 사라지므로, 처리하는 동안에는 열지 못하게 막는다 */}
+      <button
+        type="button"
+        className="self-center border-0 bg-transparent p-0 text-[12px] font-medium text-muted disabled:cursor-not-allowed disabled:opacity-45"
+        disabled={blocked}
+        onClick={() => setPasswordOpen(true)}
+      >
         비밀번호는 '비밀번호 변경'에서 바꿀 수 있어요 ›
       </button>
+      {passwordOpen && <PasswordChangeModal onClose={() => setPasswordOpen(false)} />}
     </div>
   )
 }
