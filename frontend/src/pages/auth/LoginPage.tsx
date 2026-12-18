@@ -31,6 +31,7 @@ export default function LoginPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const state = (useLocation().state ?? {}) as LoginState
+  const inviteReturn = safeReturnPath(state.from).startsWith('/join/')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [keep, setKeep] = useState(false)
@@ -113,6 +114,11 @@ export default function LoginPage() {
           {state.expired && (
             <div className="-mt-3.5 mb-[22px] rounded-xl bg-warn-soft px-3.5 py-3 text-[12px]">
               로그인이 만료됐어요. 다시 로그인해 주세요. 로그인하면 보던 화면으로 돌아가요.
+            </div>
+          )}
+          {inviteReturn && (
+            <div className="-mt-3.5 mb-[22px] rounded-xl bg-accent-soft px-3.5 py-3 text-[12px]">
+              초대 링크로 들어왔어요. 로그인하면 바로 챌린지 참여 여부를 물어봐요.
             </div>
           )}
           <div className="mb-[18px]">
