@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { changePassword } from '../../api/authApi'
 import { useToast } from '../../components/toast/toastContext'
 import { BTN, ERR, INPUT, PRIMARY } from '../home/styles'
@@ -11,9 +11,11 @@ import { PASSWORD_HINT } from './signupForm'
 /**
  * SET-102 비밀번호 변경 팝업. 설정(SET-001)과 프로필 수정(SET-002)의 '비밀번호 변경'이 연다.
  * 바꾸면 '새 비밀번호로 로그인해 주세요'를 알리고 팝업을 닫은 뒤 SET-001로 돌아간다(로그아웃하지 않는다).
+ * 설정(SET-001)에서 열었으면 이미 그 화면이므로 이동하지 않고, 프로필 수정(SET-002)에서 열었으면 SET-001로 이동한다.
  */
 export default function PasswordChangeModal({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const toast = useToast()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -43,7 +45,8 @@ export default function PasswordChangeModal({ onClose }: { onClose: () => void }
     }
     toast('새 비밀번호로 로그인해 주세요')
     onClose()
-    void navigate('/settings')
+    // 설정(SET-001)에서 열었다면 이미 그 화면이다. 같은 주소로 또 이동하면 뒤로 가기 기록이 겹쳐 쌓인다
+    if (pathname !== '/settings') void navigate('/settings')
   }
 
   return (
