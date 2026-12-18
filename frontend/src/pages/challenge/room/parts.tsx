@@ -88,8 +88,11 @@ export function BallotBoxIcon({ active }: { active: boolean }) {
   )
 }
 
-/** 여러 조각 원그래프. 값이 모두 0이면 빈 고리만. track은 빈 고리 색 */
-export function Donut({ values, colors, size, stroke, track = 'var(--sunk)', children }: { values: number[]; colors: string[]; size: number; stroke: number; track?: string; children?: ReactNode }) {
+/** 빈 부분 테두리 색. 차트 색(--c1~c7)과 겹치지 않게 글자 회색을 연하게 쓴다 */
+const OUTLINE = 'color-mix(in srgb, var(--muted) 18%, transparent)'
+
+/** 여러 조각 원그래프. 값이 모두 0이면 빈 고리만. outlined면 빈 고리 가장자리에 테두리(조각이 덮으면 안 보인다) */
+export function Donut({ values, colors, size, stroke, outlined = false, children }: { values: number[]; colors: string[]; size: number; stroke: number; outlined?: boolean; children?: ReactNode }) {
   const r = (size - stroke) / 2
   const length = 2 * Math.PI * r
   const total = values.reduce((a, b) => a + b, 0)
@@ -97,7 +100,11 @@ export function Donut({ values, colors, size, stroke, track = 'var(--sunk)', chi
   return (
     <div className="relative flex-none" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sunk)" strokeWidth={stroke} />
+        {outlined &&
+          [r + stroke / 2 - 0.5, r - stroke / 2 + 0.5].map((edge) => (
+            <circle key={edge} cx={size / 2} cy={size / 2} r={edge} fill="none" stroke={OUTLINE} strokeWidth={1} />
+          ))}
         {total > 0 &&
           values.map((value, i) => {
             const piece = (value / total) * length
@@ -123,10 +130,13 @@ export function Donut({ values, colors, size, stroke, track = 'var(--sunk)', chi
   )
 }
 
-/** 가로 막대(.bar). 100%를 넘으면 끝까지. track은 빈 부분 색 */
-export function Bar({ rate, height, color = 'var(--accent)', track = 'var(--sunk)' }: { rate: number; height: number; color?: string; track?: string }) {
+/** 가로 막대(.bar). 100%를 넘으면 끝까지. outlined면 빈 부분에 테두리(채운 부분이 덮는다) */
+export function Bar({ rate, height, color = 'var(--accent)', outlined = false }: { rate: number; height: number; color?: string; outlined?: boolean }) {
   return (
-    <div className="relative min-w-10 flex-1 overflow-hidden rounded-lg" style={{ height, background: track }}>
+    <div
+      className="relative min-w-10 flex-1 overflow-hidden rounded-lg bg-sunk"
+      style={{ height, boxShadow: outlined ? `inset 0 0 0 1px ${OUTLINE}` : undefined }}
+    >
       <i className="block h-full rounded-lg" style={{ width: `${Math.min(Math.max(rate, 0), 100)}%`, background: color }} />
     </div>
   )
