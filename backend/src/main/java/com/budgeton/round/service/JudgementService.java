@@ -1,5 +1,6 @@
 package com.budgeton.round.service;
 
+import com.budgeton.ai.service.AiReportService;
 import com.budgeton.common.enums.Category;
 import com.budgeton.expense.repository.ExpenseRepository;
 import com.budgeton.notification.event.NotificationEvent;
@@ -36,7 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * 판정(BT-01, DEM-02, BT-05가 모두 judge를 부른다). 순서는 DB 설계 설명 10.1절.
  * ①~④와 커밋 뒤 VOTE(무효)·RESULT·LIMIT_RENEW 알림을 한다.
- * ⑤ AI 리포트 MAKING·ReportRequestedEvent는 AI 리포트 공통 기능이 들어오면 더한다.
+ * ⑤ AI 리포트 MAKING 행(동의한 SUCCESS·FAIL 결과만)은 AiReportService.createMaking이 만들고 ReportRequestedEvent도 낸다.
  */
 @Service
 public class JudgementService {
@@ -52,6 +53,7 @@ public class JudgementService {
 	private final JudgementCalculator judgementCalculator;
 	private final BurnRateCalculator burnRateCalculator;
 	private final NotificationMessageFactory notificationMessageFactory;
+	private final AiReportService aiReportService;
 	private final ApplicationEventPublisher eventPublisher;
 	private final TransactionTemplate tx;
 	private final Clock clock;
@@ -60,8 +62,8 @@ public class JudgementService {
 			RoundResultRepository roundResultRepository, VoteService voteService,
 			ExpenseRepository expenseRepository, RoundLifecycleService roundLifecycleService,
 			JudgementCalculator judgementCalculator, BurnRateCalculator burnRateCalculator,
-			NotificationMessageFactory notificationMessageFactory, ApplicationEventPublisher eventPublisher,
-			TransactionTemplate tx, Clock clock) {
+			NotificationMessageFactory notificationMessageFactory, AiReportService aiReportService,
+			ApplicationEventPublisher eventPublisher, TransactionTemplate tx, Clock clock) {
 		this.roundRepository = roundRepository;
 		this.memberLimitRepository = memberLimitRepository;
 		this.roundResultRepository = roundResultRepository;
@@ -71,6 +73,7 @@ public class JudgementService {
 		this.judgementCalculator = judgementCalculator;
 		this.burnRateCalculator = burnRateCalculator;
 		this.notificationMessageFactory = notificationMessageFactory;
+		this.aiReportService = aiReportService;
 		this.eventPublisher = eventPublisher;
 		this.tx = tx;
 		this.clock = clock;
@@ -118,6 +121,9 @@ public class JudgementService {
 
 		// ④ 다음 회차와 한도 복사
 		Round next = roundLifecycleService.openNextRound(round, activeLimits);
+
+		// ⑤ AI 리포트 MAKING(②에서 저장해 번호가 붙은 결과로). 커밋 뒤 대기열에 오르는 이벤트는 AiReportService가 낸다
+		aiReportService.createMaking(results);
 
 		// 커밋 뒤 저장되는 알림: 사람마다 문장이 달라 한 명씩 보낸다
 		results.forEach(result -> eventPublisher.publishEvent(resultNotice(round, result)));
