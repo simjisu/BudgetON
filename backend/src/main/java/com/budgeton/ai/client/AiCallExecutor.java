@@ -38,7 +38,15 @@ public class AiCallExecutor {
 
 	/** 일반 글 답(AI 도우미). timeout은 props.chatTimeout()을 넘긴다. */
 	public AiResult text(String system, String user, Duration timeout) {
-		return call(system, user, null, timeout, () -> true, result -> result);
+		return text(system, user, timeout, () -> true);
+	}
+
+	/**
+	 * 일반 글 답(AI 도우미). mayRetry: 재시도 직전에 물어본다. false면 재시도하지 않고(429여도 lite 모델도 부르지 않는다)
+	 * 첫 오류를 그대로 던진다(예: 그 사이 AI 분석 동의 철회·탈퇴).
+	 */
+	public AiResult text(String system, String user, Duration timeout, BooleanSupplier mayRetry) {
+		return call(system, user, null, timeout, mayRetry, result -> result);
 	}
 
 	/** JSON 답(AI 리포트). 답이 JSON이 아니면 실패로 보고 같은 규칙으로 1회 재시도한다. 칸 검사는 부른 쪽이 한다. */

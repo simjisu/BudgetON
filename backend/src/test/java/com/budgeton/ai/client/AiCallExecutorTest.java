@@ -132,4 +132,54 @@ class AiCallExecutorTest {
 					"/v1beta/models/main-model:generateContent", "/v1beta/models/lite-model:generateContent");
 		}
 	}
+
+	@Test
+	void 일반_글_호출은_재시도_직전_조건이_거짓이면_다시_부르지_않고_첫_오류를_던진다() {
+		AiCallException first = new AiCallException("첫 실패", false);
+		ScriptedClient client = new ScriptedClient(i -> first);
+
+		assertThatThrownBy(() -> executor(client).text("s", "u", TIMEOUT, () -> false)).isSameAs(first);
+		assertThat(client.models).containsExactly("main-model");
+	}
+
+	@Test
+	void 일반_글_호출은_첫_실패가_429여도_조건이_거짓이면_lite_모델도_부르지_않는다() {
+		ScriptedClient client = new ScriptedClient(i -> new AiCallException("한도 초과", true));
+
+		assertThatThrownBy(() -> executor(client).text("s", "u", TIMEOUT, () -> false))
+				.isInstanceOf(AiCallException.class);
+		assertThat(client.models).containsExactly("main-model");
+	}
+
+	@Test
+	void 일반_글_호출은_조건이_참이면_기존처럼_한_번_다시_시도한다() {
+		ScriptedClient client = new ScriptedClient(i -> i == 0 ? new AiCallException("실패", false) : "답");
+
+		AiResult result = executor(client).text("s", "u", TIMEOUT, () -> true);
+
+		assertThat(result.text()).isEqualTo("답");
+		assertThat(client.models).containsExactly("main-model", "main-model");
+	}
+
+	@Test
+	void 일반_글_호출은_조건이_참이고_첫_실패가_429면_lite_모델로_다시_시도한다() {
+		ScriptedClient client = new ScriptedClient(i -> i == 0 ? new AiCallException("한도 초과", true) : "답");
+
+		executor(client).text("s", "u", TIMEOUT, () -> true);
+
+		assertThat(client.models).containsExactly("main-model", "lite-model");
+	}
+
+	@Test
+	void 재시도_조건은_첫_호출이_성공하면_묻지_않는다() {
+		ScriptedClient client = new ScriptedClient(i -> "답");
+		java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+
+		executor(client).text("s", "u", TIMEOUT, () -> {
+			asked.incrementAndGet();
+			return true;
+		});
+
+		assertThat(asked.get()).isZero();
+	}
 }
