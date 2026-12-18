@@ -15,6 +15,19 @@ type Props = {
   onBlocked: () => void
 }
 
+/**
+ * 탈퇴 요청. 시간 초과 뒤 다시 눌렀는데 서버에서는 이미 탈퇴가 끝났으면 403 USER_NOT_REGISTERED가 온다.
+ * 이때는 오류로 보지 않고 탈퇴 성공(onSuccess)으로 처리한다.
+ */
+async function withdrawOrAlreadyDone(): Promise<void> {
+  try {
+    await withdraw()
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403 && e.code === 'USER_NOT_REGISTERED') return
+    throw e
+  }
+}
+
 /** SET-107 회원 탈퇴 확인 */
 export default function WithdrawModal({ onClose, onBlocked }: Props) {
   const logout = useLogout()
@@ -22,7 +35,7 @@ export default function WithdrawModal({ onClose, onBlocked }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const mutation = useMutation({
-    mutationFn: withdraw,
+    mutationFn: withdrawOrAlreadyDone,
     // 로그아웃하고 로그인 전 화면(SYS-009)으로 옮긴다. 끝날 때까지 버튼은 '탈퇴하는 중…'
     // 로그인 정보와 내 정보를 먼저 지운다: 남아 있으면 옮긴 화면이 지워진 계정으로 API를 불러(403) 오류 화면이 된다.
     onSuccess: async () => {
