@@ -33,8 +33,11 @@ const gapColor = (diff: number) => (diff >= 5 ? 'var(--danger)' : diff <= -5 ? '
 /** 막대 위 금액: 1만 원 이상은 '12.3만' */
 const short = (n: number) => (n >= 10000 ? `${(Math.round(n / 1000) / 10).toString().replace(/\.0$/, '')}만` : n.toLocaleString('ko-KR'))
 
-/** 늘었으면 +, 줄었으면 − */
-const signed = (n: number) => `${n > 0 ? '+' : '−'}${won(Math.abs(n))}`
+/** 늘었으면 +, 줄었으면 −, 같으면 0원 */
+const signed = (n: number) => (n === 0 ? won(0) : `${n > 0 ? '+' : '−'}${won(Math.abs(n))}`)
+
+/** 늘었으면 빨강, 줄었으면 초록, 같으면 회색 */
+const diffColor = (n: number) => (n > 0 ? 'var(--danger)' : n < 0 ? 'var(--ok)' : 'var(--muted)')
 
 /** CHL-008 AI 리포트 (/reports/:recordId) */
 export default function ReportPage() {
@@ -152,7 +155,7 @@ function Body({ data, figures, narrative }: { data: AiReportResponse; figures: R
       </>,
     ],
   ]
-  if (shareVsOthers03) sections.push(['다른 참여자와 소비 구성 비교', <ShareCompare key="03" rows={shareVsOthers03} others={data.team.length - 1} />])
+  if (shareVsOthers03) sections.push(['다른 참여자와 소비 구성 비교', <ShareCompare key="03" rows={shareVsOthers03} />])
   sections.push([
     '지출이 가장 많은 항목',
     top04 ? (
@@ -183,7 +186,9 @@ function Body({ data, figures, narrative }: { data: AiReportResponse; figures: R
         <p className={P}>
           지난 30일 {won(previous07.previousTotal)} → 이번 30일 {won(previous07.currentTotal)}로{' '}
           <b>
-            {won(Math.abs(previous07.diff))} {previous07.diff <= 0 ? '줄었어요' : '늘었어요'}
+            {previous07.diff === 0
+              ? '변화가 없어요'
+              : `${won(Math.abs(previous07.diff))} ${previous07.diff < 0 ? '줄었어요' : '늘었어요'}`}
           </b>
           .
         </p>
@@ -195,7 +200,7 @@ function Body({ data, figures, narrative }: { data: AiReportResponse; figures: R
                 <span className="w-[100px] flex-none text-right text-muted tabular-nums">{won(c.previous)}</span>
                 <span className="text-muted">→</span>
                 <b className="w-[100px] flex-none text-right tabular-nums">{won(c.current)}</b>
-                <span className="ml-auto tabular-nums" style={{ color: c.diff > 0 ? 'var(--danger)' : 'var(--ok)' }}>
+                <span className="ml-auto tabular-nums" style={{ color: diffColor(c.diff) }}>
                   {signed(c.diff)}
                 </span>
               </div>
@@ -285,7 +290,7 @@ function Body({ data, figures, narrative }: { data: AiReportResponse; figures: R
         <Kpi
           label="지난 30일 대비"
           value={summary.previousDiff === null ? '-' : signed(summary.previousDiff)}
-          color={summary.previousDiff === null ? undefined : summary.previousDiff <= 0 ? 'var(--ok)' : 'var(--danger)'}
+          color={summary.previousDiff === null ? undefined : diffColor(summary.previousDiff)}
         />
       </div>
 
@@ -321,8 +326,11 @@ function Kpi({ label, value, sub, color }: { label: string; value: string; sub?:
   )
 }
 
-/** 03 나와 다른 참여자 평균(나 제외)의 구성 비교. 둘 다 0%인 묶음은 뺀다 */
-function ShareCompare({ rows, others }: { rows: ReportShareGap[]; others: number }) {
+/**
+ * 03 나와 다른 참여자 평균(나 제외)의 구성 비교. 둘 다 0%인 묶음은 뺀다.
+ * 평균에서 무지출·탈퇴 참여자는 빠지므로 인원수는 보여 주지 않는다
+ */
+function ShareCompare({ rows }: { rows: ReportShareGap[] }) {
   const shown = rows.filter((r) => r.myRatio || r.othersAvgRatio)
   const named = shown.filter((r) => r.bucket !== 'OTHERS')
   const high = named.reduce<ReportShareGap | undefined>((a, r) => (!a || r.diff > a.diff ? r : a), undefined)
@@ -331,7 +339,7 @@ function ShareCompare({ rows, others }: { rows: ReportShareGap[]; others: number
   return (
     <>
       <p className={P}>
-        같은 방 참여자 {others}명의 평균 소비 구성과 내 소비 구성을 비교했어요.
+        다른 참여자의 평균 소비 구성과 내 소비 구성을 비교했어요.
         {high && low && (
           <>
             {' '}
