@@ -6,6 +6,7 @@ import SignupPage from '../pages/auth/SignupPage'
 import SignupVerifyPage from '../pages/auth/SignupVerifyPage'
 import ChallengeHomePage from '../pages/challenge/home/ChallengeHomePage'
 import PublicRoomsPage from '../pages/challenge/public/PublicRoomsPage'
+import ReportPage from '../pages/challenge/report/ReportPage'
 import ResultPage from '../pages/challenge/result/ResultPage'
 import RoomPage from '../pages/challenge/room/RoomPage'
 import RecordsPage from '../pages/history/RecordsPage'
@@ -50,7 +51,7 @@ const routes: RouteObject[] = [
           { path: '/public-rooms', element: <PublicRoomsPage /> },
           { path: '/rooms/:roomId', element: <RoomPage /> },
           { path: '/results/:recordId', element: <ResultPage /> },
-          todo('/reports/:recordId', 'CHL-008', 'AI 리포트'),
+          { path: '/reports/:recordId', element: <ReportPage /> },
           todo('/join/:code', 'CHL-009', '초대 링크'),
           { path: '*', element: <NotFoundRoute /> },
         ],
