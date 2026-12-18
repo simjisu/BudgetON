@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
+import { AI_ASSISTANT_ENABLED } from '../components/common/navItems'
 import AppLayout from '../layouts/AppLayout'
 import AiPage from '../pages/ai/AiPage'
 import LoginPage from '../pages/auth/LoginPage'
@@ -44,7 +45,8 @@ const routes: RouteObject[] = [
           // 장환희
           { path: '/', element: <HomePage /> },
           { path: '/records', element: <RecordsPage /> }, // 탭은 ?tab=ledger|challenge|report
-          { path: '/ai', element: <AiPage /> },
+          // 공개 플래그(AI_ASSISTANT_ENABLED)가 꺼져 있는 동안은 실제 화면 대신 '준비 중'을 보인다
+          AI_ASSISTANT_ENABLED ? { path: '/ai', element: <AiPage /> } : todo('/ai', 'AIA-001', 'AI 도우미'),
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/settings', element: <SettingsPage /> },
           { path: '/settings/profile', element: <ProfileEditPage /> },
