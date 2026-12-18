@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { useMe } from '../../api/userApi'
+import { useGoLogin } from '../../pages/settings/settingsShared'
 import Icon from './icons'
 import { NAV_ITEMS, sectionOf } from './navItems'
 import type { NavKey } from './navItems'
@@ -16,6 +18,9 @@ type Props = {
 /** CMM-001 사이드 메뉴 · 전역 내비게이션. 로그인 전에도 보이고, 로그아웃은 로그인한 사람에게만 보인다 */
 export default function Sidebar({ loggedIn, unread, onLogout }: Props) {
   const { pathname, state } = useLocation()
+  // 로그인 여부를 확인하는 동안(undefined)은 로그인 전으로 보지 않는다
+  const guest = useMe().data === null
+  const goLogin = useGoLogin()
   // 결과·AI 리포트 화면은 직전에 보던 메뉴를 강조한다(처음이면 챌린지)
   const current = sectionOf(pathname, state)
   const [last, setLast] = useState<NavKey>('challenge')
@@ -35,6 +40,13 @@ export default function Sidebar({ loggedIn, unread, onLogout }: Props) {
               key={item.key}
               to={item.to}
               aria-current={on ? 'page' : undefined}
+              onClick={(e) => {
+                // 기록은 로그인이 필요해서, 로그인 전에 누르면 토스트와 함께 로그인 화면으로 보낸다
+                if (guest && item.key === 'history') {
+                  e.preventDefault()
+                  goLogin(item.to)
+                }
+              }}
               className={`${NAV} ${on ? 'bg-accent-soft font-bold text-accent' : 'text-muted hover:bg-sunk hover:text-fg'}`}
             >
               <Icon name={item.key} />
