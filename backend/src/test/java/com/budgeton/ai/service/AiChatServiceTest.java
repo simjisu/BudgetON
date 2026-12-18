@@ -411,6 +411,107 @@ class AiChatServiceTest {
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CALL_FAILED));
 	}
 
+	// ---- 재시도 직전 동의·사용자 확인 ----
+
+	/** 첫 호출 중에 철회(또는 탈퇴)하고 첫 호출이 실패하는 가짜 클라이언트. 호출 횟수를 센다 */
+	AtomicInteger failFirstCallAfter(Runnable change, boolean quota) {
+		AtomicInteger calls = new AtomicInteger();
+		when(aiClient.generate(any())).thenAnswer(inv -> {
+			if (calls.incrementAndGet() == 1) {
+				change.run();
+			}
+			throw new AiCallException("호출 실패", quota);
+		});
+		return calls;
+	}
+
+	@Test
+	void 첫_호출_중_동의를_철회하고_일반_오류로_실패하면_다시_부르지_않고_AI_CONSENT_REQUIRED이다() {
+		AtomicInteger calls = failFirstCallAfter(
+				() -> jdbc.update("update users set ai_consent = false where id = ?", me.getId()), false);
+
+		assertThatThrownBy(() -> service.ask(me.getId(), "질문")).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CONSENT_REQUIRED));
+
+		assertThat(calls.get()).isEqualTo(1);
+		assertThat(count(me.getId(), "FAILED") + count(me.getId(), "DONE")).isZero();
+		assertThat(service.history(me.getId()).usage().usedToday()).isZero();
+	}
+
+	@Test
+	void 첫_호출_중_동의를_철회하고_429로_실패해도_lite_모델을_부르지_않는다() {
+		AtomicInteger calls = failFirstCallAfter(
+				() -> jdbc.update("update users set ai_consent = false where id = ?", me.getId()), true);
+
+		assertThatThrownBy(() -> service.ask(me.getId(), "질문")).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CONSENT_REQUIRED));
+
+		assertThat(calls.get()).isEqualTo(1);
+		assertThat(count(me.getId(), "FAILED")).isZero();
+	}
+
+	@Test
+	void 첫_호출_중_탈퇴하고_일반_오류로_실패하면_다시_부르지_않고_AI_CALL_FAILED이며_기록이_없다() {
+		Long id = me.getId();
+		AtomicInteger calls = failFirstCallAfter(() -> jdbc.update("delete from users where id = ?", id), false);
+
+		assertThatThrownBy(() -> service.ask(id, "질문")).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CALL_FAILED));
+
+		assertThat(calls.get()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from ai_chats where user_id = ?", Long.class, id)).isZero();
+	}
+
+	@Test
+	void 첫_호출_중_탈퇴하고_429로_실패해도_lite_모델을_부르지_않고_AI_CALL_FAILED이다() {
+		Long id = me.getId();
+		AtomicInteger calls = failFirstCallAfter(() -> jdbc.update("delete from users where id = ?", id), true);
+
+		assertThatThrownBy(() -> service.ask(id, "질문")).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CALL_FAILED));
+
+		assertThat(calls.get()).isEqualTo(1);
+	}
+
+	@Test
+	void 동의가_유지되면_일반_오류_뒤에_한_번_다시_시도한다() {
+		AtomicInteger calls = failFirstCallAfter(() -> { }, false);
+
+		assertThatThrownBy(() -> service.ask(me.getId(), "질문")).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CALL_FAILED));
+
+		assertThat(calls.get()).isEqualTo(2);
+		assertThat(count(me.getId(), "FAILED")).isEqualTo(1);
+	}
+
+	@Test
+	void 재시도가_허락된_뒤_둘째_호출_중_철회하고_실패하면_AI_CONSENT_REQUIRED이고_FAILED를_남기지_않는다() {
+		AtomicInteger calls = new AtomicInteger();
+		when(aiClient.generate(any())).thenAnswer(inv -> {
+			if (calls.incrementAndGet() == 2) {
+				jdbc.update("update users set ai_consent = false where id = ?", me.getId());
+			}
+			throw new AiCallException("호출 실패", false);
+		});
+
+		assertThatThrownBy(() -> service.ask(me.getId(), "질문")).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CONSENT_REQUIRED));
+
+		assertThat(calls.get()).isEqualTo(2);
+		assertThat(count(me.getId(), "FAILED")).isZero();
+	}
+
+	@Test
+	void 재시도가_차단되어도_사용_횟수와_같은_사용자의_다음_질문은_영향이_없다() {
+		failFirstCallAfter(() -> jdbc.update("update users set ai_consent = false where id = ?", me.getId()), false);
+		assertThatThrownBy(() -> service.ask(me.getId(), "질문")).isInstanceOf(BusinessException.class);
+
+		jdbc.update("update users set ai_consent = true where id = ?", me.getId());
+		org.mockito.Mockito.doReturn(new AiResult("정상 답", "model-a")).when(aiClient).generate(any());
+
+		assertThat(service.ask(me.getId(), "다시 질문").usage().usedToday()).isEqualTo(1);
+	}
+
 	// ---- 기록 조회(AIC-01) ----
 
 	@Test

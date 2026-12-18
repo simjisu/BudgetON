@@ -46,10 +46,28 @@ class AiChatRecorder {
 		return contextAssembler.chatContext(userId, comparisonDetector.isComparison(question));
 	}
 
-	/** 재시도까지 실패한 시도를 남긴다(차감 없음). 그 사이 탈퇴해 저장할 수 없으면 조용히 넘어간다 */
+	/** 지금 이 회원이 있고 AI 분석 동의가 켜져 있는지(Gemini 재시도 직전 확인용). 탈퇴해서 없으면 false */
+	@Transactional(readOnly = true)
+	boolean consentOn(Long userId) {
+		return userRepository.findById(userId).map(User::isAiConsent).orElse(false);
+	}
+
+	/**
+	 * 재시도까지 실패한(또는 재시도가 막힌) 시도의 결과를 정한다. 회원 조회와 저장이 한 트랜잭션이라 판단과 저장 사이에 상태가 바뀌지 않는다.
+	 * 동의가 꺼져 있으면 FAILED를 남기지 않고 AI_CONSENT_REQUIRED, 탈퇴했으면 기록 없이 AI_CALL_FAILED,
+	 * 그 밖에는 FAILED를 저장하고 AI_CALL_FAILED(차감 없음). 오류를 던지면 저장이 되돌려지므로 던지지 않고 코드를 돌려준다.
+	 */
 	@Transactional
-	void saveFailed(Long userId, String question) {
-		userRepository.findById(userId).ifPresent(user -> aiChatRepository.save(AiChat.failed(user, question)));
+	ErrorCode recordFailure(Long userId, String question) {
+		User user = userRepository.findById(userId).orElse(null);
+		if (user == null) {
+			return ErrorCode.AI_CALL_FAILED;
+		}
+		if (!user.isAiConsent()) {
+			return ErrorCode.AI_CONSENT_REQUIRED;
+		}
+		aiChatRepository.save(AiChat.failed(user, question));
+		return ErrorCode.AI_CALL_FAILED;
 	}
 
 	/**

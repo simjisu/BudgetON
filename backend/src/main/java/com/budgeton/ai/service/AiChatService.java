@@ -63,7 +63,9 @@ public class AiChatService {
 
 	/**
 	 * AIC-02 질문. 동의·횟수 확인 → 데이터 모으기 → Gemini(30초, 자동 재시도 1회) → 저장 순서다.
-	 * question은 앞뒤 공백을 지운 뒤 1~200자여야 한다(아니면 INVALID_INPUT). 재시도까지 실패하면 FAILED를 남기고 AI_CALL_FAILED(차감 없음).
+	 * 재시도 직전에 회원이 있고 동의가 켜져 있는지 다시 확인한다. 아니면 두 번째 호출을 하지 않는다(개인정보 처리방침 제6조).
+	 * question은 앞뒤 공백을 지운 뒤 1~200자여야 한다(아니면 INVALID_INPUT). 재시도까지 실패하면 FAILED를 남기고 AI_CALL_FAILED(차감 없음),
+	 * 그 사이 동의를 철회했으면 FAILED 없이 AI_CONSENT_REQUIRED, 탈퇴했으면 기록 없이 AI_CALL_FAILED.
 	 */
 	public AiChatResponseDto ask(Long userId, String rawQuestion) {
 		String question = rawQuestion == null ? "" : rawQuestion.strip();
@@ -75,14 +77,14 @@ public class AiChatService {
 
 		AiResult result;
 		try {
-			result = executor.text(prompt.system(), prompt.user(), props.chatTimeout());
+			result = executor.text(prompt.system(), prompt.user(), props.chatTimeout(),
+					() -> recorder.consentOn(userId));
 			if (result.text() == null || result.text().isBlank()) {
 				throw new AiCallException("Gemini의 답이 비어 있습니다", false);
 			}
 		} catch (AiCallException e) {
 			log.warn("AI 도우미 호출 실패: 사유={}", e.getMessage());
-			recorder.saveFailed(userId, question);
-			throw new BusinessException(ErrorCode.AI_CALL_FAILED);
+			throw new BusinessException(recorder.recordFailure(userId, question));
 		}
 		return recorder.saveDone(userId, question, result.text().strip(), result.model());
 	}
