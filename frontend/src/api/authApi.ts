@@ -1,4 +1,4 @@
-import { autoSignIn, confirmSignUp, fetchAuthSession, resendSignUpCode, signIn, signOut, signUp } from 'aws-amplify/auth'
+import { autoSignIn, confirmSignUp, fetchAuthSession, resendSignUpCode, signIn, signOut, signUp, updatePassword } from 'aws-amplify/auth'
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito'
 import { defaultStorage, sessionStorage } from 'aws-amplify/utils'
 import type { KeyValueStorageInterface } from 'aws-amplify/utils'
@@ -57,6 +57,14 @@ export async function clearSession() {
   } catch {
     // 토큰이 이미 취소됐거나 네트워크가 끊겨도 이 브라우저의 토큰은 지워진다
   }
+}
+
+/**
+ * 비밀번호 변경(SET-102). 지금 로그인한 세션으로 Cognito의 비밀번호를 바꾼다(서버 API 없음).
+ * 로그인 상태는 그대로 두고, 비밀번호는 저장하거나 로그에 남기지 않는다.
+ */
+export async function changePassword(oldPassword: string, newPassword: string) {
+  await updatePassword({ oldPassword, newPassword })
 }
 
 export type LoginStep = 'DONE' | 'CONFIRM_SIGN_UP' | 'OTHER'
