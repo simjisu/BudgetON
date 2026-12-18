@@ -3,6 +3,9 @@ package com.budgeton.round.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 
+import com.budgeton.ai.entity.AiReport;
+import com.budgeton.ai.entity.ReportStatus;
+import com.budgeton.ai.event.ReportRequestedEvent;
 import com.budgeton.common.enums.Category;
 import com.budgeton.expense.entity.Expense;
 import com.budgeton.expense.repository.ExpenseRepository;
@@ -45,7 +48,7 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
-// BT-01 판정 ①~④와 알림. 로컬 DB가 켜져 있어야 한다. @Transactional이라 시험이 끝나면 저장한 내용을 되돌린다.
+// BT-01 판정 ①~⑤와 알림. 로컬 DB가 켜져 있어야 한다. @Transactional이라 시험이 끝나면 저장한 내용을 되돌린다.
 @SpringBootTest
 @Transactional
 @RecordApplicationEvents
@@ -428,4 +431,23 @@ class JudgementServiceTest {
 		});
 	}
 
+	@Test
+	void AI_분석에_동의한_사람의_결과에만_리포트를_만들고_대기열_이벤트를_낸다() {
+		me.changeAiConsent(true, now);
+		Round round = endedRound(RoomType.INVITE);
+		join(round, me, true);
+		join(round, friend, false);
+
+		judge(round);
+
+		List<AiReport> reports = entityManager.createQuery(
+				"select a from AiReport a join fetch a.result r where r.round.id = :id", AiReport.class)
+				.setParameter("id", round.getId()).getResultList();
+		assertThat(reports).singleElement().satisfies(report -> {
+			assertThat(report.getStatus()).isEqualTo(ReportStatus.MAKING);
+			assertThat(report.getResult().getUser().getId()).isEqualTo(me.getId());
+		});
+		assertThat(events.stream(ReportRequestedEvent.class)).singleElement()
+				.satisfies(event -> assertThat(event.reportIds()).containsExactly(reports.get(0).getId()));
+	}
 }

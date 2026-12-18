@@ -181,6 +181,24 @@ public class NotificationMessageFactory {
 				roomId, roundId, null, resultId);
 	}
 
+	// ---------------------------------------------------------------- AI 리포트 (AS-01)
+
+	/** AI 리포트가 만들어졌어요(처음 만들 때 한 번). 이동 대상은 리포트 화면이다. */
+	public NotificationEvent reportDone(Long userId, Long roomId, Long roundId, Long resultId, String roomName,
+			int roundNo) {
+		String line = name(roomName) + " " + roundNo + "번째 기간 AI 리포트가 만들어졌어요";
+		return new NotificationEvent(List.of(userId), NotificationType.REPORT, "AI 리포트", body(line),
+				detail(line + ". 소비 원인과 개선안을 확인해 보세요."), roomId, roundId, null, resultId);
+	}
+
+	/** AI 리포트를 만들지 못했어요(자동 재시도까지 실패, 처음 만들 때 한 번). 이동 대상은 결과 페이지다. */
+	public NotificationEvent reportFailed(Long userId, Long roomId, Long roundId, Long resultId, String roomName,
+			int roundNo) {
+		String line = name(roomName) + " " + roundNo + "번째 기간 AI 리포트를 만들지 못했어요";
+		return new NotificationEvent(List.of(userId), NotificationType.REPORT, "AI 리포트", body(line),
+				detail(line + ". 결과 페이지에서 [다시 시도]를 누르면 다시 만들 수 있어요."), roomId, roundId, null, resultId);
+	}
+
 	/**
 	 * 다음 기간 한도 확인. 사람마다 한도가 달라서 한 명씩 부른다.
 	 *

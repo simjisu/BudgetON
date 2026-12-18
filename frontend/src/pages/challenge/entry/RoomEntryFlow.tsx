@@ -16,12 +16,14 @@ import JoinConfirmModal from './JoinConfirmModal'
 import MyLimitModal from './MyLimitModal'
 import RoomLimitModal from './RoomLimitModal'
 
-/** 어디서 시작하는지: 챌린지 추가(CHL-101), 방 만들기(CHL-102), 초대 코드(CHL-104), 공개방 참여하기(JON-02 → CHL-105) */
+/** 어디서 시작하는지: 챌린지 추가(CHL-101), 방 만들기(CHL-102), 초대 코드(CHL-104), 공개방 참여하기(JON-02 → CHL-105),
+ *  초대 링크(CHL-009, JON-01로 미리 본 정보로 바로 CHL-105) */
 export type EntryStart =
   | { kind: 'add' }
   | { kind: 'create'; draft?: Partial<RoomDraft> }
   | { kind: 'code' }
   | { kind: 'publicRoom'; roomId: number }
+  | { kind: 'link'; preview: JoinPreview }
 
 type Step =
   | { step: 'add' }
@@ -42,6 +44,8 @@ function firstStep(start: EntryStart): Step {
       return { step: 'code' }
     case 'publicRoom':
       return { step: 'publicRoom', roomId: start.roomId }
+    case 'link':
+      return { step: 'confirm', preview: start.preview, fromCode: false }
   }
 }
 

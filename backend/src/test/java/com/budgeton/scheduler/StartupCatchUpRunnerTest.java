@@ -6,6 +6,8 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.budgeton.ai.service.AiReportWorker;
+import com.budgeton.notification.service.NotificationQueryService;
 import com.budgeton.room.service.RoomLeaveService;
 import com.budgeton.round.service.JudgementService;
 import com.budgeton.vote.service.VoteService;
@@ -29,18 +31,23 @@ class StartupCatchUpRunnerTest {
 	final VoteService voteService = mock(VoteService.class);
 	final JudgementService judgementService = mock(JudgementService.class);
 	final RoomLeaveService roomLeaveService = mock(RoomLeaveService.class);
+	final NotificationQueryService notificationQueryService = mock(NotificationQueryService.class);
+	final AiReportWorker aiReportWorker = mock(AiReportWorker.class);
 	final StartupCatchUpRunner runner = new StartupCatchUpRunner(voteService, judgementService, roomLeaveService,
-			clock);
+			notificationQueryService, aiReportWorker, clock);
 
 	@Test
-	void 투표_마감_리마인드_판정_혼자인_방_소멸_순서로_한_번씩_부른다() {
+	void 투표_마감_리마인드_판정_리포트_다시_올리기_혼자인_방_소멸_알림_정리_순서로_한_번씩_부른다() {
 		runner.run(null);
 
-		InOrder order = inOrder(voteService, judgementService, roomLeaveService);
+		InOrder order = inOrder(voteService, judgementService, aiReportWorker, roomLeaveService,
+				notificationQueryService);
 		order.verify(voteService).closeDue(now);
 		order.verify(voteService).remindDue(now);
 		order.verify(judgementService).judgeDue(today);
+		order.verify(aiReportWorker).requeueMaking();
 		order.verify(roomLeaveService).expireLonelyRooms(now);
+		order.verify(notificationQueryService).purge(now);
 		order.verifyNoMoreInteractions();
 	}
 
@@ -52,7 +59,9 @@ class StartupCatchUpRunnerTest {
 		assertThatCode(() -> runner.run(null)).doesNotThrowAnyException();
 
 		verify(voteService).remindDue(now);
+		verify(aiReportWorker).requeueMaking();
 		verify(roomLeaveService).expireLonelyRooms(now);
+		verify(notificationQueryService).purge(now);
 	}
 
 }

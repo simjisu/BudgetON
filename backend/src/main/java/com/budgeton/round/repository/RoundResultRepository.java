@@ -42,4 +42,12 @@ public interface RoundResultRepository extends JpaRepository<RoundResult, Long> 
 			+ " order by rd.startDate desc, r.id desc")
 	List<RoundResult> findWithDoneReportByUserId(@Param("userId") Long userId);
 
+	/** 회원의 결과 전부(USR-10 탈퇴 정리). 카테고리 행은 금액을 지울 때 읽는다. */
+	@Query("select r from RoundResult r where r.user.id = :userId")
+	List<RoundResult> findByUserId(@Param("userId") Long userId);
+
+	/** roundIds 중 이 회원 말고 다른 회원(탈퇴하지 않은 사람)의 결과가 있는 회차(USR-10: 이런 회차의 내 결과는 금액만 지우고 남긴다) */
+	@Query("select distinct r.round.id from RoundResult r where r.round.id in :roundIds"
+			+ " and r.user.id is not null and r.user.id <> :userId")
+	List<Long> findRoundIdsWithOtherUsers(@Param("roundIds") Collection<Long> roundIds, @Param("userId") Long userId);
 }

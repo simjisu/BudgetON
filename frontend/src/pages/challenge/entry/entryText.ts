@@ -42,6 +42,21 @@ export const BLOCK_TEXT: Record<JoinBlockReason, string> = {
   INCOME_OUT_OF_RANGE: '참여 수입 범위 밖이에요',
 }
 
+const LINK_EXPIRED =
+  '참여 기간(각 기간 시작 후 15일)이 지났거나, 기간이 바뀌어 더 이상 쓸 수 없는 초대 링크예요. 친구에게 새 초대 링크를 받아 주세요.'
+
+/** CHL-106 참여할 수 없는 초대 링크의 이유(05_에러코드의 CHL-106 문구·레퍼런스). 없는 코드도 CODE_EXPIRED 문구를 쓴다. */
+export const LINK_BLOCK_TEXT: Record<JoinBlockReason, string> = {
+  ALREADY_MEMBER: '이미 참여 중인 방이에요.',
+  DISSOLVED: '사라진 방이에요.',
+  CODE_EXPIRED: LINK_EXPIRED,
+  JUDGING: LINK_EXPIRED,
+  PERIOD_OVER: LINK_EXPIRED,
+  FULL: '정원이 다 찬 방이에요.',
+  MAX_ROOMS: '참여 중인 챌린지가 3개라 더 참여할 수 없어요. 방 하나를 나간 뒤 다시 시도해 주세요.',
+  INCOME_OUT_OF_RANGE: '참여 수입 범위 밖이에요.',
+}
+
 const CODE_TEXT: Record<string, string> = {
   INVITE_CODE_NOT_FOUND: '없는 코드예요. 다시 확인해 주세요',
   ALREADY_MEMBER: BLOCK_TEXT.ALREADY_MEMBER,

@@ -7,6 +7,7 @@ import { useMe } from '../../api/userApi'
 import { checkWithdrawal } from '../../api/withdrawalApi'
 import { useToast } from '../../components/toast/toastContext'
 import type { LoginState } from '../auth/loginState'
+import PasswordChangeModal from '../auth/PasswordChangeModal'
 import ErrorPage from '../status/ErrorPage'
 import { BTN, GHOST, PRIMARY, SKELETON } from '../home/styles'
 import AppInfoModal from './AppInfoModal'
@@ -18,7 +19,7 @@ import { isExpired, RETRY, useGoLogin } from './settingsShared'
 import TermsModal from './TermsModal'
 import WithdrawModal, { WithdrawBlockedModal } from './WithdrawModal'
 
-type Popup = 'info' | 'policy' | 'terms' | 'help' | 'version' | 'withdraw' | 'withdrawBlocked' | null
+type Popup = 'info' | 'password' | 'policy' | 'terms' | 'help' | 'version' | 'withdraw' | 'withdrawBlocked' | null
 
 /** 로그인하면 설정으로 돌아온다 */
 const LOGIN_STATE: LoginState = { from: '/settings' }
@@ -175,8 +176,7 @@ export default function SettingsPage() {
         <Section title="계정" dim={guest}>
           <LinkRow title="프로필 수정" desc="프로필 사진 · 닉네임 · 이름 · 전화번호" onClick={loggedIn(() => navigate('/settings/profile'))} />
           <LinkRow title="개인 정보 보기" desc="닉네임 · 이메일 · 가입일 · 챌린지 기록" onClick={loggedIn(() => setPopup('info'))} />
-          {/* TODO(SET-102, 심지수 담당): 비밀번호 변경 팝업이 생기면 연다. 지금은 눌러도 아무 일 없음 */}
-          <LinkRow title="비밀번호 변경" onClick={loggedIn(() => {})} />
+          <LinkRow title="비밀번호 변경" onClick={loggedIn(() => setPopup('password'))} />
         </Section>
         <Section title="알림" dim={guest}>
           <SwitchRow
@@ -226,6 +226,7 @@ export default function SettingsPage() {
       </div>
 
       {popup === 'info' && user && <ProfileInfoModal me={user} onClose={closePopup} />}
+      {popup === 'password' && <PasswordChangeModal onClose={closePopup} />}
       {popup === 'policy' && <PrivacyPolicyModal onClose={closePopup} />}
       {popup === 'terms' && <TermsModal onClose={closePopup} />}
       {popup === 'help' && <HelpCenterModal onClose={closePopup} />}
