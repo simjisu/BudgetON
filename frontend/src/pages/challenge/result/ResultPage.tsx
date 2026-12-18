@@ -1,8 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
-import { getReportStatus, retryReport } from '../../../api/reportApi'
 import { getResult } from '../../../api/resultApi'
 import { useMe } from '../../../api/userApi'
 import type { ResultResponse } from '../../../types/result'
@@ -10,17 +8,17 @@ import type { LoginState } from '../../auth/loginState'
 import ErrorPage from '../../status/ErrorPage'
 import NotFoundPage from '../../status/NotFoundPage'
 import { md, won } from '../entry/entryText'
-import { BTN, CARD, CHIP, CHIP_OFF, GHOST } from '../public/styles'
+import { CARD, CHIP, CHIP_OFF } from '../public/styles'
 import Tag from '../public/Tag'
 import { Bar, Ring } from '../room/parts'
 import { CATEGORY_LABEL, pctText } from '../room/roomText'
+import ReportBox from './ReportBox'
 
 const NOT_FOUND = '지워졌거나 볼 수 없는 결과예요.'
 
 /** 성공은 초록, 실패는 빨강(원·막대·글자 공통) */
 const RESULT_COLOR = { SUCCESS: 'var(--ok)', FAIL: 'var(--danger)' }
 
-const NOTICE = 'w-full rounded-xl bg-accent-soft px-3.5 py-3 text-[13px] text-fg'
 const SUB = 'text-[12px] text-muted'
 
 /** CHL-007 챌린지 결과 (/results/:recordId) */
@@ -100,7 +98,7 @@ export default function ResultPage() {
             <b className="text-[30px] tabular-nums">{pctText(data.burnRate)}</b>
           </Ring>
           <div className="text-[13px] text-muted tabular-nums">{myResultText(data)}</div>
-          <ReportBox data={data} onView={() => navigate(`/reports/${data.recordId}`)} />
+          <ReportBox recordId={data.recordId} initial={data.report} onView={() => navigate(`/reports/${data.recordId}`)} />
         </div>
 
         <div className={`${CARD} min-w-0 flex-[2_1_420px]`}>
@@ -130,88 +128,4 @@ function myResultText(data: ResultResponse) {
   if (data.spentAmount > data.limitAmount) return `내 한도를 ${won(data.spentAmount - data.limitAmount)} 넘었어요`
   const over = data.categories.filter((c) => c.exceeded).map((c) => CATEGORY_LABEL[c.category])
   return `전체는 한도 안이지만 ${over.join('·')} 한도를 넘었어요`
-}
-
-/** 리포트 상태를 다시 확인하는 간격(만드는 중일 때만) */
-const POLL_MS = 5000
-
-/**
- * [AI 리포트 보기] 자리. 처음 상태는 RES-01의 report로 정하고, 만드는 중이면 5초마다 RPT-02로 다시 확인한다
- * (화면을 떠나면 확인을 멈춘다). 실패하면 [다시 시도](RPT-03)로 다시 만들고 만드는 중 상태로 돌아간다.
- */
-function ReportBox({ data, onView }: { data: ResultResponse; onView: () => void }) {
-  const queryClient = useQueryClient()
-  const statusKey = ['reportStatus', data.recordId]
-  const { data: report = data.report, refetch } = useQuery({
-    queryKey: statusKey,
-    queryFn: () => getReportStatus(data.recordId),
-    initialData: data.report,
-    staleTime: Infinity,
-    refetchInterval: (query) => (query.state.data?.status === 'MAKING' ? POLL_MS : false),
-  })
-  const [retryError, setRetryError] = useState('')
-  const retry = useMutation({
-    mutationFn: () => retryReport(data.recordId),
-    onSuccess: (next) => {
-      setRetryError('')
-      queryClient.setQueryData(statusKey, next)
-    },
-    onError: () => {
-      // 다른 창에서 이미 다시 시도했거나 동의가 꺼졌을 수 있어 상태를 다시 읽는다
-      setRetryError('잠시 문제가 생겼어요. 다시 시도해 주세요.')
-      void refetch()
-    },
-  })
-  const { status, consentOff, retryable } = report
-  const viewButton = (
-    <button type="button" className={`${BTN} ${GHOST} w-full`} onClick={onView}>
-      AI 리포트 보기
-    </button>
-  )
-  if (status === null) {
-    return (
-      <div className={NOTICE}>
-        AI 분석 동의가 꺼져 있던 기간이에요 · AI 분석 동의를 켜면 다음 회차부터 리포트를 받을 수 있어요
-      </div>
-    )
-  }
-  if (consentOff && status === 'DONE') {
-    return (
-      <>
-        {viewButton}
-        <div className={SUB}>AI 분석 동의가 꺼져 있어 지난 리포트만 볼 수 있어요 · 다음 회차 리포트는 만들지 않아요</div>
-      </>
-    )
-  }
-  if (consentOff) {
-    return <div className={NOTICE}>AI 분석 동의가 꺼져 있어 리포트를 만들 수 없어요 · 동의를 켜면 다시 시도할 수 있어요</div>
-  }
-  if (status === 'MAKING') {
-    return (
-      <>
-        <button type="button" className={`${BTN} ${GHOST} w-full`} disabled>
-          AI 리포트를 만들고 있어요
-        </button>
-        <div className={SUB}>보통 1분 안에 만들어져요 · 이 화면에서 잠시만 기다려 주세요</div>
-      </>
-    )
-  }
-  if (status === 'FAILED') {
-    return (
-      <div className="flex w-full flex-col gap-2 rounded-xl bg-danger-soft p-3.5 text-center">
-        <b className="text-danger">AI 리포트를 만들지 못했어요</b>
-        <span className={SUB}>자동으로 한 번 더 시도했지만 실패했어요. 다시 시도해 주세요. (AI 사용 횟수는 줄지 않아요)</span>
-        {retryError && <span className="text-[13px] text-danger">{retryError}</span>}
-        <button
-          type="button"
-          className={`${BTN} ${GHOST}`}
-          disabled={!retryable || retry.isPending}
-          onClick={() => retry.mutate()}
-        >
-          다시 시도
-        </button>
-      </div>
-    )
-  }
-  return viewButton
 }
