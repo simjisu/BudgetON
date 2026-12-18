@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import AppLayout from '../layouts/AppLayout'
+import AiPage from '../pages/ai/AiPage'
 import LoginPage from '../pages/auth/LoginPage'
 import SignupPage from '../pages/auth/SignupPage'
 import SignupVerifyPage from '../pages/auth/SignupVerifyPage'
@@ -43,7 +44,7 @@ const routes: RouteObject[] = [
           // 장환희
           { path: '/', element: <HomePage /> },
           { path: '/records', element: <RecordsPage /> }, // 탭은 ?tab=ledger|challenge|report
-          todo('/ai', 'AIA-001', 'AI 도우미'),
+          { path: '/ai', element: <AiPage /> },
           { path: '/notifications', element: <NotificationsPage /> },
           { path: '/settings', element: <SettingsPage /> },
           { path: '/settings/profile', element: <ProfileEditPage /> },
