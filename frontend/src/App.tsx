@@ -2,16 +2,18 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { RouterProvider } from 'react-router/dom'
 import { clearSession } from './api/authApi'
 import { ApiError } from './api/client'
+import { isLoggingOut } from './components/common/useLogout'
 import ToastProvider from './components/toast/ToastProvider'
 import type { LoginState } from './pages/auth/loginState'
 import { router } from './router/routes'
 
 // 로그인 만료(401 UNAUTHORIZED)면 이 브라우저의 로그인 정보를 지우고, 만료 안내와 보던 주소를 들고 로그인 화면으로 간다.
+// 로그아웃 처리 중에 오는 401은 만료가 아니므로 무시한다(useLogout).
 // 여러 요청이 한꺼번에 실패해도 한 번만 이동하고, 이미 로그인 화면이면 이동하지 않는다.
 // 이동한 뒤 화면 데이터(Query 캐시)를 모두 지워 이전 사용자의 정보가 남지 않게 한다.
 let movingToLogin = false
 function goToLoginIfExpired(error: Error) {
-  if (!(error instanceof ApiError) || error.status !== 401) return
+  if (!(error instanceof ApiError) || error.status !== 401 || isLoggingOut()) return
   const { pathname, search, hash } = router.state.location
   if (movingToLogin || pathname === '/login') return
   movingToLogin = true
