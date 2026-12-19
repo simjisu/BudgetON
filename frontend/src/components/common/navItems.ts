@@ -6,7 +6,7 @@ export type NavKey = 'home' | 'challenge' | 'history' | 'ai' | 'alerts' | 'prefs
  * AI 도우미 메뉴·별 버튼(CMM-001·002)을 보일지.
  * AIC-01·02 연동과 검증이 끝나기 전까지는 공개 배포에 보이지 않게 false로 둔다. 끝나면 true로 바꾼다.
  */
-export const AI_ASSISTANT_ENABLED = false
+export const AI_ASSISTANT_ENABLED = true
 
 type NavItem = { key: NavKey; label: string; to: string }
 
