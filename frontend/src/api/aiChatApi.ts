@@ -1,9 +1,6 @@
-import { mockAiHistory, mockAskAi } from '../mocks/aiChats'
 import { api } from './client'
 
 // AI 도우미(AIA-001, CMM-005)가 부르는 API (API 설계서 02_API_13_AI도우미)
-// 서버(AIC-01·02)가 준비되면 false로 바꾼다. 연결을 확인하면 이 줄과 mocks/aiChats.ts를 지운다.
-const USE_MOCK = true
 
 /** 질문할 수 없는 이유. 오늘·이번 달 횟수가 둘 다 0이면 MONTHLY */
 export type AiStopReason = 'DAILY' | 'MONTHLY' | 'CONSENT_OFF'
@@ -45,10 +42,10 @@ export const aiChatKeys = {
 
 /** AIC-01 GET /api/ai/chats */
 export function getAiHistory(): Promise<AiChatHistory> {
-  return USE_MOCK ? mockAiHistory() : api.get<AiChatHistory>('/ai/chats')
+  return api.get<AiChatHistory>('/ai/chats')
 }
 
 /** AIC-02 POST /api/ai/chats → 201. 답이 최대 60초쯤 걸릴 수 있어 10초 제한을 끈다 */
 export function askAi(question: string): Promise<AiChat> {
-  return USE_MOCK ? mockAskAi(question) : api.post<AiChat>('/ai/chats', { question }, { timeout: false })
+  return api.post<AiChat>('/ai/chats', { question }, { timeout: false })
 }
