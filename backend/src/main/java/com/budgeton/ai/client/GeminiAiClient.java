@@ -65,7 +65,8 @@ public class GeminiAiClient implements AiClient {
 		} catch (RestClientResponseException e) {
 			int status = e.getStatusCode().value();
 			log.warn("Gemini 호출 실패: model={}, status={}", request.model(), status);
-			throw new AiCallException("Gemini가 오류로 답했습니다(HTTP " + status + ")", status == 429);
+			// 429(한도 초과)와 503(모델 요청량 과다)은 대체 모델로 재시도한다. 그 밖의 오류는 같은 모델로 재시도한다.
+			throw new AiCallException("Gemini가 오류로 답했습니다(HTTP " + status + ")", status == 429 || status == 503);
 		} catch (ResourceAccessException e) {
 			log.warn("Gemini 연결 실패 또는 시간 초과: model={}, {}", request.model(), e.getClass().getSimpleName());
 			throw new AiCallException("Gemini에 연결하지 못했거나 시간이 지났습니다", false, e);

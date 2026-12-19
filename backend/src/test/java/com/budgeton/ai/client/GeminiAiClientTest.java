@@ -61,6 +61,15 @@ class GeminiAiClientTest {
 	}
 
 	@Test
+	void 모델_요청량_과다_503도_quotaExceeded로_알린다() throws Exception {
+		try (FakeGeminiServer server = new FakeGeminiServer(i -> Reply.status(503))) {
+			assertThatThrownBy(() -> new GeminiAiClient(props("fake-key"), server.baseUrl())
+					.generate(request(null, Duration.ofSeconds(5))))
+					.isInstanceOfSatisfying(AiCallException.class, e -> assertThat(e.isQuotaExceeded()).isTrue());
+		}
+	}
+
+	@Test
 	void 그_밖의_오류_상태는_quotaExceeded가_아니다() throws Exception {
 		try (FakeGeminiServer server = new FakeGeminiServer(i -> Reply.status(500))) {
 			assertThatThrownBy(() -> new GeminiAiClient(props("fake-key"), server.baseUrl())
