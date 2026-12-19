@@ -7,6 +7,8 @@ const BTN_BASE =
 /** 버튼 크기. 색(PRIMARY·GHOST)과 함께 쓴다. 예: `${BTN} ${PRIMARY}` */
 export const BTN = `${BTN_BASE} h-[42px] px-5`
 export const BTN_SM = `${BTN_BASE} h-[34px] px-3.5 text-[13px]`
+/** 로그인 전(SYS-009) 행동 버튼: 흐리게 보이지만 누를 수 있다(누르면 로그인 안내 토스트와 함께 로그인 화면으로) */
+export const GUEST = 'opacity-45'
 export const PRIMARY = 'border-btn bg-btn text-btn-fg'
 /** 흰 바탕 버튼(.btn.ghost) */
 export const GHOST = 'border-line bg-surface text-fg enabled:hover:bg-sunk'

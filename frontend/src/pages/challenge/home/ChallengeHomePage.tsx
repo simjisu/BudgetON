@@ -8,13 +8,14 @@ import type { PublicRoom } from '../../../types/publicRoom'
 import type { ChallengeRecord, RecordStatus } from '../../../types/record'
 import type { LoginState } from '../../auth/loginState'
 import RoomCards from '../../home/RoomCards'
+import { useGoLogin } from '../../settings/settingsShared'
 import ErrorPage from '../../status/ErrorPage'
 import { md } from '../entry/entryText'
 import RoomEntryFlow from '../entry/RoomEntryFlow'
 import type { EntryStart } from '../entry/RoomEntryFlow'
 import { StatusTags } from '../public/PublicRoomsPage'
 import { toMan } from '../public/searchQuery'
-import { BTN, CARD, CHIP, CHIP_OFF, GHOST, PRIMARY } from '../public/styles'
+import { BTN, CARD, CHIP, CHIP_OFF, GHOST, GUEST, PRIMARY } from '../public/styles'
 import Tag from '../public/Tag'
 
 /** 참여할 수 있는 방 수(HOM-01 maxRooms와 같음) */
@@ -46,6 +47,9 @@ export default function ChallengeHomePage() {
   const me = useMe()
   // 로그인 여부를 확인하는 동안(undefined)은 로그인 전으로 보지 않는다
   const guest = me.data === null
+  // 로그인 전이면 방을 만들거나 참여하지 않고, 로그인 안내와 함께 로그인 화면으로(로그인 뒤 챌린지 홈으로 돌아온다)
+  const goLogin = useGoLogin()
+  const start = (next: EntryStart) => (guest ? goLogin('/challenges') : setEntry(next))
   const { data } = useQuery({
     queryKey: myRoomsQueryKey,
     queryFn: getMyRooms,
@@ -70,17 +74,17 @@ export default function ChallengeHomePage() {
         <div className="ml-auto flex flex-wrap gap-1.5">
           <button
             type="button"
-            disabled={!me.data}
-            className={`${BTN} ${PRIMARY}`}
-            onClick={() => setEntry({ kind: 'create' })}
+            disabled={me.data === undefined}
+            className={`${BTN} ${PRIMARY} ${guest ? GUEST : ''}`}
+            onClick={() => start({ kind: 'create' })}
           >
             + 방 만들기
           </button>
           <button
             type="button"
-            disabled={!me.data}
-            className={`${BTN} ${GHOST}`}
-            onClick={() => setEntry({ kind: 'code' })}
+            disabled={me.data === undefined}
+            className={`${BTN} ${GHOST} ${guest ? GUEST : ''}`}
+            onClick={() => start({ kind: 'code' })}
           >
             초대 코드로 참여
           </button>
