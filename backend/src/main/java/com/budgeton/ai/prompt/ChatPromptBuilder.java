@@ -83,6 +83,9 @@ public class ChatPromptBuilder {
 	}
 
 	private static String weeks(List<Long> weeks) {
+		if (weeks.isEmpty()) {
+			return "지출 없음";
+		}
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < weeks.size(); i++) {
 			sb.append(i == 0 ? "" : ", ").append(i + 1).append("주차 ").append(won(weeks.get(i)));
