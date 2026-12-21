@@ -1,0 +1,32 @@
+# 로컬 개발용 PostgreSQL 16
+#   켜기:   docker compose up -d
+#   끄기:   docker compose down
+#   초기화: docker compose down -v && docker compose up -d   (DB 데이터가 모두 지워진다)
+# 처음 켤 때(또는 초기화 뒤) db/schema.sql → db/seed/*.sql 순서로 자동 실행된다.
+
+services:
+  db:
+    image: postgres:16
+    container_name: budgeton-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-budgeton}
+      POSTGRES_USER: ${DB_USERNAME:-budgeton}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env 파일의 DB_PASSWORD를 채워 주세요}
+      TZ: Asia/Seoul
+      PGTZ: Asia/Seoul
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/run-seed.sh:/docker-entrypoint-initdb.d/02-seed.sh:ro
+      - ./db/seed:/seed:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-budgeton} -d ${DB_NAME:-budgeton}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db-data:

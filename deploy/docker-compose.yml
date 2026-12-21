@@ -1,0 +1,60 @@
+# 배포 서버(EC2) 전용. 로컬 개발은 저장소 최상위의 docker-compose.yml을 그대로 쓴다.
+#
+#   빌드·실행(저장소 최상위에서):
+#     export VITE_COGNITO_USER_POOL_ID=... VITE_COGNITO_CLIENT_ID=...
+#     docker compose -f deploy/docker-compose.yml up -d --build
+#
+#   미리 만들 것: CloudWatch 로그 그룹 /budgeton/backend, /budgeton/nginx (보존 30일),
+#                Parameter Store /budgeton/ 아래 설정값,
+#                HTTPS 인증서(호스트의 certbot이 /etc/letsencrypt에 발급. 없으면 Nginx가 시작하지 못한다)
+name: budgeton-deploy
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    # ports를 두지 않는다. 밖에서는 Nginx를 거쳐야만 들어온다(전달 헤더를 믿는 조건).
+    expose:
+      - "8080"
+    environment:
+      TZ: Asia/Seoul
+      SPRING_CONFIG_IMPORT: "aws-parameterstore:/budgeton/"
+      # Nginx가 보낸 X-Forwarded-Proto를 믿는다(HTTPS를 Nginx에서 끝낼 때 WebSocket 403 방지)
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      # 배포에서는 가짜 Cognito 삭제를 끈다(환경변수가 Parameter Store보다 앞선다)
+      BUDGETON_LOCAL_FAKE_COGNITO_DELETE: "false"
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /budgeton/backend
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: deploy/nginx/Dockerfile
+      args:
+        VITE_AWS_REGION: ${VITE_AWS_REGION:-us-east-1}
+        VITE_COGNITO_USER_POOL_ID: ${VITE_COGNITO_USER_POOL_ID:?VITE_COGNITO_USER_POOL_ID를 넣어 주세요}
+        VITE_COGNITO_CLIENT_ID: ${VITE_COGNITO_CLIENT_ID:?VITE_COGNITO_CLIENT_ID를 넣어 주세요}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # 호스트 certbot이 발급·갱신한 인증서(읽기 전용). live/ 안은 archive/로 이어지는 링크라 폴더째 받는다.
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    environment:
+      TZ: Asia/Seoul
+      # default.conf 템플릿에 채울 도메인. 이 이름만 치환하고 $host 같은 Nginx 변수는 건드리지 않는다.
+      BUDGETON_DOMAIN: ${BUDGETON_DOMAIN:-budgeton.duckdns.org}
+      NGINX_ENVSUBST_FILTER: ^BUDGETON_
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /budgeton/nginx
+    depends_on:
+      - backend
+    restart: unless-stopped

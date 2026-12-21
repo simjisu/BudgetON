@@ -1,0 +1,59 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.2.0'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-websocket'
+	implementation platform('software.amazon.awssdk:bom:2.46.7')
+	implementation 'software.amazon.awssdk:s3'
+	implementation 'software.amazon.awssdk:cognitoidentityprovider'
+	// Parameter Store(클래스설계서 10.6). 4.2.x의 공식 지원 표는 Spring Boot 4.0이며, 4.2.0에서의 동작은 직접 확인했다.
+	implementation platform('io.awspring.cloud:spring-cloud-aws-dependencies:4.2.2')
+	implementation 'io.awspring.cloud:spring-cloud-aws-starter-parameter-store'
+	// 프로필 사진 처리(클래스설계서 10.6, USR-04). Spring Boot가 버전을 관리하지 않아 직접 적는다.
+	// TwelveMonkeys는 JPG(CMYK 포함)·WebP 읽기, metadata-extractor는 EXIF 방향 읽기.
+	implementation 'com.twelvemonkeys.imageio:imageio-jpeg:3.15.3'
+	implementation 'com.twelvemonkeys.imageio:imageio-webp:3.15.3'
+	implementation 'com.drewnoakes:metadata-extractor:2.22.0'
+	// 공개 API 횟수 제한(클래스설계서 10.6, AT-07). Spring Boot가 버전을 관리하지 않아 직접 적는다(Java 17 이상용 아티팩트).
+	implementation 'com.bucket4j:bucket4j_jdk17-core:8.23.0'
+	compileOnly 'org.projectlombok:lombok'
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+	runtimeOnly 'org.postgresql:postgresql'
+	annotationProcessor 'org.projectlombok:lombok'
+	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-websocket-test'
+	testCompileOnly 'org.projectlombok:lombok'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	testAnnotationProcessor 'org.projectlombok:lombok'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
